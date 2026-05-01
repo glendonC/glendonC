@@ -1,46 +1,6 @@
 <h1 align="center">
-  Hi, I'm Glendon.
-  <img src="https://media.giphy.com/media/hvRJCLFzcasrR4ia7z/giphy.gif" width="30px"/>
+  on a sidequest
 </h1>
-
-<h3 align="center">
-  Building personal intelligence systems where your data becomes clarity.<br>
-</h3>
-
-<div align="center">
-  <a href="https://glendonchin.com"><img src="https://img.shields.io/badge/Website-3B7EBF?style=for-the-badge&logo=google-chrome&logoColor=white" alt="Website Badge"></a>
-  <a href="https://www.linkedin.com/in/glendonchin/"><img src="https://img.shields.io/badge/LinkedIn-0077B5?style=for-the-badge&logo=linkedin&logoColor=white" alt="LinkedIn Badge"/></a>
-  <a href="https://www.youtube.com/@chinmeister23"><img src="https://img.shields.io/badge/YouTube-red?style=for-the-badge&logo=youtube&logoColor=white" alt="YouTube Badge"/></a>
-  <img src="https://komarev.com/ghpvc/?username=glendonC&style=for-the-badge" alt="Profile Views Count Badge">
-</div>
-
----
-
-<img align="right" alt="Coding" width="300" src="kakaofriends-kakao-talk.gif" />
-
-### About
-
-I'm building **Seorak**, a personal intelligence platform that turns your words into a queryable knowledge web. Your actual context, made visual and actionable.
-
-What drives my work:
-- **Personal intelligence systems** that understand you, not just data
-- **Real-time inference optimization** (sub-100ms latency at scale)
-- **Agentic LLM architectures** with automatic context classification
-
-Outside tech: soccer, tennis, korean and piano practice
-
-### Other Works
-
-| Project | Description | Stack |
-|--------|-------------|-------|
-| **Polyglot** | Semantic code translator across 50+ languages. Finds functionally equivalent implementations using vector embeddings, not just syntax. Handles idiomatic patterns (Python list comprehensions → Java streams). | Pinecone, OpenAI Embeddings, FastAPI, LangChain |
-| **NeuralMarket** | Multi-agent RL trading simulator where LLM agents learn strategies through self-play. Implements realistic market microstructure (order books, slippage, latency) + GPT-4 reasoning. Includes explainability dashboards. | Ray, PyTorch, RL algorithms, Plotly Dash |
-| **ConnectML** | Natural language → production ML pipeline. Type "predict churn from usage logs" and get full sklearn/PyTorch pipeline with tuning, feature engineering, and 3D SHAP visualizations. | LangGraph, Tavily, React Three Fiber, SHAP |
-| **CogniGraph** | Auto knowledge graph builder from unstructured text (papers, docs, conversations). LLM-driven schema inference + Neo4j traversal. Powers semantic search that understands conceptual proximity. | LlamaIndex, Neo4j, Sentence-Transformers, Cypher |
-| **RealtimeLLM** | WebSocket streaming inference server with <100ms P99 latency. Implements speculative decoding, KV-cache optimization, dynamic batching. Handles 500+ concurrent users. | vLLM, NVIDIA Triton, FastAPI WebSockets, Redis |
-| **GitDeets** | AI repo analyzer that converts source code into structured, prompt-ready context for copilots. Understands architecture, dependencies, patterns. | TypeScript, NVIDIA NIM (LLaMA 3.3 49B), GitIngest |
-| **BiasLens** | Real-time fairness monitoring for production models. Tracks demographic parity, equalized odds, calibration. Auto-generates debiasing transformations with minimal accuracy tradeoff. | Scikit-learn, SHAP, Fairlearn, Streamlit |
-| **Plant New Roots** | Adaptive language learning with cultural context. Spaced repetition + GPT-4o personalized exercises. Multilingual ASR + fine-tuned correction models for speaking/writing evaluation. | Gemini, Whisper, Dialogflow CX, Flask |
 
 ---
 
@@ -83,22 +43,6 @@ Outside tech: soccer, tennis, korean and piano practice
 ![Terraform](https://img.shields.io/badge/-Terraform-7B42BC?style=flat&logo=terraform)
 
 ---
-
-### Exploring
-
-- **Personal intelligence architectures** how to make accumulated context truly queryable and generative
-- **Sub-100ms streaming inference** WebSocket-based LLM serving with speculative decoding and KV-cache optimization
-- **Knowledge graph dynamics** force-directed layouts, relationship strength modeling, temporal decay functions
-- **Voice-first UX** making speech the primary input without sacrificing precision (Deepgram Nova-3 + custom endpoint detection)
-
----
-
-### Let's Connect
-
-Interested in: Personal intelligence platforms, production ML systems, agentic workflows, voice-first interfaces, and culturally-aware NLP.
-
-Always down to discuss technical architecture, especially around real-time inference, knowledge graphs, or building products that understand human context.
-
 ---
 
 <div align="center">
