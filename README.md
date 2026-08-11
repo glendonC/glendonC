@@ -1,7 +1,4 @@
-<h1 align="center">
-  on a sidequest
-</h1>
-
+![Token usage](https://directory.seorak.app/v1/web/profiles/glendonc/usage.svg)
 ---
 
 ### Core Tech Stack
