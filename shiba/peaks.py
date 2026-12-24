@@ -1,5 +1,5 @@
 """Seorak: the granite peaks of the real mountain, above a sea of clouds, seen from near the top. 1 unit = 1 pixel on the card.
-Usage: peaks.py out.png scale samples [wide|tall]"""
+Usage: peaks.py out.png scale samples [wide|tall|bank]"""
 from ground import *
 S = 2.9                                  # size of a block, the same as the shiba's
 
@@ -30,7 +30,7 @@ def build(view):
     wide, high = view['size']; i0, j0, X, Y = lattice(-50, wide + 50, -20, 460, S); H, own, crack = spires(X, Y, view['rocks']); H[(X < -48) | (X > wide + 48) | (Y > 455)] = 0
     K, k = blocks(X, Y, H, S); occ = k < K[..., None]; z = k * S; shape = occ.shape + (3,); pick = lambda *c: np.array([lin(h) for h in c], np.float32)
     n1, n2 = noise(X, Y, 34, 21)[..., None], noise(X, Y, 8, 22)[..., None]; tone, _ = cells(X, Y, 11, 9)
-    pale, warm, gray, seam, moss, moss2 = pick('#ece7dc', '#d8ccb8', '#a9b0bf', '#7f8aa1', '#7fb56c', '#4f9660')
+    pale, warm, gray, seam, moss, moss2 = pick('#f3ebdb', '#e0cfb2', '#aeb5c4', '#7f8aa4', '#7fb56c', '#4f9660')
     face = (pale * (1 - n2) + gray * n2)[:, :, None, :]; face = face * (1 - .45 * crack[..., None, None]) + seam * .45 * crack[..., None, None]; face = face * (.9 + .16 * tone[..., None, None])
     band = np.clip(np.sin(z / 9.5 + 5 * n1[..., 0][..., None]) - .55, 0, 1)[..., None]; side = np.broadcast_to(face, shape).astype(np.float32) * (1 - .22 * band)
     gx, gy = np.gradient(H); flat = np.clip(1.5 - np.hypot(gx, gy) / S, 0, 1)[..., None]; low = np.clip(1.15 - z / np.maximum(own, 1)[..., None], 0, 1)
@@ -53,16 +53,29 @@ def build(view):
     terrain('rocks', occ, top, side, i0, j0, hazy('rocks', '#2f5f96' if NIGHT else '#d5ebfb', 120, 460, .8, .75, 46), S)
     put_pavilion(view['pavilion'], X, Y, H)
 
+def puffs(name, X, Y, i0, j0, v, items, base, haze, keep):
+    """Round puffs of cloud: (x, y, z, radius) for each one."""
+    C, q = np.full(X.shape, float(base)), v / math.sqrt(2)
+    for cx, cy, cz, r in items:                       # only touch the columns under this puff
+        si = slice(max(0, int((cx + cy - 2 * r) / q / 2) - i0 - 1), max(0, int((cx + cy + 2 * r) / q / 2) - i0 + 2)); sj = slice(max(0, int((cy - cx - 2 * r) / q / 2) - j0 - 1), max(0, int((cy - cx + 2 * r) / q / 2) - j0 + 2))
+        d = r * r - ((X[si, sj] - cx) / 1.12) ** 2 - (Y[si, sj] - cy) ** 2; C[si, sj] = np.maximum(C[si, sj], np.where(d > 0, cz + .92 * np.sqrt(np.maximum(d, 0)), 0))
+    C[~keep] = 0; K = np.maximum(0, np.round(C / v)).astype(int); occ = np.arange(K.max() + 2)[None, None, :] < K[..., None]; white = lin('#f3f7fc')
+    shell(name, occ, lambda i, j, k, up: np.broadcast_to(white, (len(i), 3)), i0, j0, hazy(name, *haze), v)
+
+def heap(rng, hx, hy, big):
+    return [(hx + t * 74 * big, hy + rng.uniform(-13, 13), big * rng.uniform(4, 30) * max(0, 1 - abs(t)) - 4, big * rng.uniform(9, 19)) for t in rng.normal(0, .42, 26)]
+
 def sea(wide, seed=2):
     """A sea of clouds. Everything below the peaks is under it."""
-    v, far = 3.2, 600; i0, j0, X, Y = lattice(-60, wide + 60, -70, far, v); rng = np.random.default_rng(seed); C = 4 + 5 * noise(X, Y, 70, 31) + 3 * noise(X, Y, 26, 32)
-    for _ in range(64):                                                        # heaps of round puffs, smaller toward the edges
-        hx, hy = rng.uniform(-60, wide + 60), rng.uniform(-50, far); big = rng.uniform(.65, 1.25)
-        for _ in range(11):
-            t = rng.uniform(-1, 1); r = big * rng.uniform(13, 30) * (1 - .5 * abs(t)); cx, cy, cz = hx + t * 62 * big, hy + rng.uniform(-14, 14), rng.uniform(-6, 5) + r * .12
-            d = r * r - ((X - cx) / 1.15) ** 2 - (Y - cy) ** 2; C = np.maximum(C, np.where(d > 0, cz + .95 * np.sqrt(np.maximum(d, 0)), 0))
-    C[(np.abs(X - wide / 2) > wide / 2 + 56) | (Y < -66) | (Y > far - 8)] = 0; K = np.round(C / v).astype(int); occ = np.arange(K.max() + 1)[None, None, :] < K[..., None]; white = np.broadcast_to(lin('#eef4fb').astype(np.float32), occ.shape + (3,))
-    terrain('sea', occ, white, white, i0, j0, hazy('sea', '#3a6da6' if NIGHT else '#fdf3e2', 200, 600, .92, 0, 1), v)
+    v, far = 2.7, 600; i0, j0, X, Y = lattice(-60, wide + 60, -70, far, v); rng = np.random.default_rng(seed)
+    items = [(rng.uniform(-60, wide + 60), rng.uniform(-60, far), rng.uniform(-9, 0), rng.uniform(11, 24)) for _ in range(1100)] + [p for _ in range(46) for p in heap(rng, rng.uniform(-60, wide + 60), rng.uniform(-40, far), rng.uniform(.7, 1.3))]
+    puffs('sea', X, Y, i0, j0, v, items, 3, ('#3a6da6' if NIGHT else '#fdf3e2', 200, 600, .92, 0, 1), (np.abs(X - wide / 2) < wide / 2 + 56) & (Y > -66) & (Y < far - 8))
+
+BANK = (0, -14, LONG, 74)
+def bank(seed=9):
+    """One long cloud that repeats, to drift past in front of the mountain."""
+    v = 2.7; i0, j0, X, Y = lattice(-120, LONG + 120, -40, 50, v); rng = np.random.default_rng(seed); items = [(rng.uniform(0, LONG), rng.uniform(-22, 34), rng.uniform(-10, -2), rng.uniform(10, 20)) for _ in range(230)] + [p for _ in range(13) for p in heap(rng, rng.uniform(0, LONG), rng.uniform(-6, 24), rng.uniform(.6, 1.15))]
+    items += [(x + far, *rest) for x, *rest in items for far in (LONG, -LONG) if -110 < x + far < LONG + 110]; puffs('bank', X, Y, i0, j0, v, items, 0, ('#3a6da6' if NIGHT else '#fdf3e2', 200, 600, .9, 0, 1), (np.abs(X - LONG / 2) < LONG / 2 + 100) & (Y > -36) & (Y < 46))
 
 def put_pavilion(at, X, Y, H, size=2.3):
     """A small Korean pavilion with a curved roof."""
@@ -82,7 +95,9 @@ def put_pavilion(at, X, Y, H, size=2.3):
     o = solid('pavilion', b, hazy('pavilion', '#2f5f96' if NIGHT else '#d5ebfb', 120, 460, .8), (.5, .5, 0), size, grain=.03); o.location = (at[0], at[1], float(np.median(H[near])) - 2); o.rotation_euler[2] = math.radians(28)
 
 if __name__ == '__main__':
-    t0 = time.time(); path, q, spp = sys.argv[1], float(sys.argv[2]), int(sys.argv[3]); view = VIEWS[sys.argv[4] if len(sys.argv) > 4 else 'wide']; reset()
+    t0 = time.time(); path, q, spp = sys.argv[1], float(sys.argv[2]), int(sys.argv[3]); what = sys.argv[4] if len(sys.argv) > 4 else 'wide'; reset()
     if NIGHT: world(SKY, .75); sun((-.35, .55, .75), '#cfe0ff', 2.2, 4); sun((.5, -.8, .5), '#8fb4ff', .5, 20)
-    else: world([(0, '#fff0d6'), (.2, '#d9ecff'), (.55, '#8cc6f6'), (1, '#4c9bea')], .78); sun((-.66, -.5, .6), '#ffe6bd', 2.7, 4)
-    build(view); sea(view['size'][0]); print('built', round(time.time() - t0, 1)); camera(0, 0, *view['size'], q); shoot(path, spp); print('took', round(time.time() - t0, 1))
+    else: world([(0, '#fff0d6'), (.2, '#d9ecff'), (.55, '#8cc6f6'), (1, '#4c9bea')], .78); sun((-.66, -.5, .6), '#ffe2b0', 2.9, 4)
+    if what == 'bank': bank(); window = BANK
+    else: view = VIEWS[what]; build(view); sea(view['size'][0]); window = (0, 0, *view['size'])
+    print('built', round(time.time() - t0, 1)); camera(*window, q); shoot(path, spp); print('took', round(time.time() - t0, 1))

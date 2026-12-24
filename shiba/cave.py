@@ -1,76 +1,94 @@
-"""Salidium: a cave inside the mountain, full of crystals, with stone arches that let the light in.
-The hall and the roof are strips that repeat every LONG units. Usage: cave.py folder scale samples [hall] [roof]"""
+"""Salidium: deep inside the mountain, a stone gate with light behind it, and crystals all around still water.
+One picture that stands behind the shiba, from the waterline up. Usage: cave.py out.png scale samples [wide|tall]"""
 from ground import *
-HALL, ROOF = (0, 0, LONG, 300), (0, 0, LONG, 130)                       # left, bottom, width, height
-ARCHES = [(215, 58, 172, 0), (565, 88, 214, 5), (890, 46, 120, 0), (1060, 62, 160, 0)]      # middle, half width, height, and how wide the crack above it is
-wrapx = lambda d: (d + LONG / 2) % LONG - LONG / 2
+
+# size of the picture; the gate: middle, half width inside, thickness of a leg, height of a leg, height of the point inside, height outside
+VIEWS = {
+  'wide': dict(size=(846, 264), gate=(545, 98, 40, 142, 190, 236),
+               bunches=[(388, 118, 15, 'teal', -6), (330, 74, 10, 'ice', 6), (300, 46, 8, 'gold', -14), (706, 132, 16, 'ice', -4), (768, 82, 11, 'teal', 10), (664, 52, 9, 'gold', -22), (830, 104, 12, 'ice', 0),
+                        (60, 96, 13, 'ice', 4), (128, 58, 9, 'teal', -8), (252, 66, 10, 'teal', 2), (6, 60, 8, 'gold', -8), (205, 40, 8, 'ice', 8), (430, 44, 8, 'ice', -26)],
+               hang=[(742, 262, 78, 9, 'teal'), (800, 250, 56, 8, 'ice'), (690, 268, 46, 7, 'dark'), (398, 266, 60, 8, 'teal'), (352, 262, 40, 6, 'dark'), (300, 268, 34, 6, 'dark')]) }
 
 def crystal_paint(name, glow):
-    m = paint_material(name, .16, .3, emit=glow); p = m.node_tree.nodes['Principled BSDF']; p.inputs['Specular IOR Level'].default_value = .6; p.inputs['Coat Weight'].default_value = .5; p.inputs['Coat Roughness'].default_value = .08; return m
+    m = paint_material(name, .2, 0, emit=glow); p = m.node_tree.nodes['Principled BSDF']; p.inputs['Specular IOR Level'].default_value = .6; p.inputs['Coat Weight'].default_value = .4; p.inputs['Coat Roughness'].default_value = .1; return m
 
-TINTS = dict(ice=('#2a9fc4', '#8be6f2', '#f2feff'), teal=('#118f97', '#4fdccb', '#d9fff2'), gold=('#d9791a', '#ffb63a', '#fff2bd'))
+TINTS = dict(ice=('#1c86b0', '#7fdff0', '#f4feff'), teal=('#0d7a86', '#3fcfc0', '#d6fff0'), gold=('#c9660f', '#ffad2e', '#fff3c4'), dark=('#123c58', '#1d6480', '#3a9fb4'))
 
-def rods(name, items, material, v=2.7, turn=0.0):
-    """Six-sided crystals. Each is (start, direction, length, half width, tint). Returns the object, standing at 0, 0, 0."""
-    pts = np.array([p for o, d, long, r, _ in items for p in (np.array(o) - r * 1.3, np.array(o) + r * 1.3, np.array(o) + np.array(d) * long - r, np.array(o) + np.array(d) * long + r)])
-    (x0, y0, z0), (x1, y1, z1) = pts.min(0), pts.max(0); i0, j0, X, Y = lattice(x0, x1, y0, y1, v); k0 = math.floor(z0 / v); n = math.ceil(z1 / v) - k0 + 1; Z = ((np.arange(n) + k0 + .5) * v)[None, None, :]
-    occ = np.zeros(X.shape + (n,), bool); top = np.zeros(occ.shape + (3,), np.float32); side = top.copy(); X, Y = X[..., None], Y[..., None]
+def rods(name, items, material, v=2.9):
+    """Six-sided crystals, all in one mesh. Each is (start, direction, length, half width, tint)."""
+    items = [(np.array(o, float), np.array(d, float) / np.linalg.norm(d), long, r, tint) for o, d, long, r, tint in items]; q = v / math.sqrt(2)
+    ends = np.array([p for o, d, long, r, _ in items for p in (o - r * 1.4, o + r * 1.4, o + d * long - r, o + d * long + r)]); (x0, y0, z0), (x1, y1, z1) = ends.min(0), ends.max(0)
+    i0, j0, X, Y = lattice(x0, x1, y0, y1, v); k0 = math.floor(z0 / v); n = math.ceil(z1 / v) - k0 + 1; occ = np.zeros(X.shape + (n,), bool); color = np.zeros(occ.shape + (3,), np.float32)
     for o, d, long, r, tint in items:
-        d = np.array(d) / np.linalg.norm(d); a = np.cross(d, (0, 0, 1) if abs(d[2]) < .9 else (1, 0, 0)); a = a / np.linalg.norm(a); b = np.cross(d, a)
-        px, py, pz = X - o[0], Y - o[1], Z - o[2]; t = px * d[0] + py * d[1] + pz * d[2]; u = px * a[0] + py * a[1] + pz * a[2]; w = px * b[0] + py * b[1] + pz * b[2]
-        edge = np.maximum(np.abs(u), np.maximum(np.abs(.5 * u + .866 * w), np.abs(.5 * u - .866 * w))); inside = (t > -r) & (t < long) & (edge < r * np.clip((long - t) / (r * 2.4), .05, 1))
-        c0, c1, c2 = (lin(h) for h in TINTS[tint]); s = np.clip(t / long, 0, 1)[inside][:, None]; col = np.where(s < .55, c0 + (c1 - c0) * s / .55, c1 + (c2 - c1) * (s - .55) / .45); lit = np.where((w[inside] > 0)[:, None], 1.0, .86)
-        occ |= inside; top[inside] = col * 1.05; side[inside] = col * lit
-    m = terrain(name, occ, top, side, i0, j0, material, v); m.location.z = k0 * v; m.rotation_euler[2] = turn; return m
+        a = np.cross(d, (0, 0, 1) if abs(d[2]) < .9 else (1, 0, 0)); a /= np.linalg.norm(a); b = np.cross(d, a); e = o + d * long; lo, hi = np.minimum(o, e) - r * 1.3, np.maximum(o, e) + r * 1.3
+        si = slice(max(0, int((lo[0] + lo[1]) / q / 2) - i0 - 1), int((hi[0] + hi[1]) / q / 2) - i0 + 2); sj = slice(max(0, int((lo[1] - hi[0]) / q / 2) - j0 - 1), int((hi[1] - lo[0]) / q / 2) - j0 + 2); sk = slice(max(0, int(lo[2] // v) - k0), int(hi[2] // v) - k0 + 2)
+        x, y = X[si, sj][..., None] - o[0], Y[si, sj][..., None] - o[1]; z = ((np.arange(n)[sk] + k0 + .5) * v)[None, None, :] - o[2]
+        t = x * d[0] + y * d[1] + z * d[2]; u = x * a[0] + y * a[1] + z * a[2]; w = x * b[0] + y * b[1] + z * b[2]; edge = np.maximum(np.abs(u), np.maximum(np.abs(.5 * u + .866 * w), np.abs(.5 * u - .866 * w)))
+        inside = (t > -r) & (t < long) & (edge < r * np.clip((long - t) / (r * 2.6), .05, 1)); c0, c1, c2 = (lin(h) for h in TINTS[tint]); s = np.clip(t / long, 0, 1)[..., None]
+        col = np.where(s < .6, c0 + (c1 - c0) * s / .6, c1 + (c2 - c1) * (s - .6) / .4) * np.where(u > 0, 1.0, .8)[..., None]; occ[si, sj, sk] |= inside; color[si, sj, sk][inside] = col[inside]
+    m = shell(name, occ, lambda i, j, k, up: color[i, j, k] * (1.12 if up else 1), i0, j0, material, v); m.location.z = k0 * v; return m
 
-def cluster(seed, count, big, tint, spread=.75):
-    rng = np.random.default_rng(seed); out = []
+def bunch(rng, x, y, z, big, count, tint, down=False, wide=.95):
+    """A bunch of crystals that fans out. The tallest one stands in the middle."""
+    out = []
     for n in range(count):
-        lean, ang = (rng.uniform(0, .12), 0) if n == 0 else (.2 + spread * n / count, 2.4 * n + rng.uniform(-.35, .35)); d = (math.sin(lean) * math.cos(ang), math.sin(lean) * math.sin(ang) * .7, math.cos(lean))
-        out.append(((d[0] * big * .1, d[1] * big * .1, -2), d, big * (1 if n == 0 else rng.uniform(.4, .78)), big * (.12 if n == 0 else rng.uniform(.07, .1)), tint if rng.random() < .85 else 'ice'))
+        s = 0 if n == 0 else rng.uniform(-1, 1); lean = s * wide * rng.uniform(.55, 1); long = big * (1 if n == 0 else (1 - .62 * abs(s)) * rng.uniform(.5, .92)); r = max(3.2, long * rng.uniform(.085, .12))
+        out.append(((x + s * big * .34, y + rng.uniform(-8, 8), z), (math.sin(lean), rng.uniform(-.25, .1), -math.cos(lean) if down else math.cos(lean)), long, r, tint if rng.random() < .86 else 'ice'))
     return out
 
-def spread(o, xs):
-    """Copies near both ends, so the strip can repeat."""
-    for x in xs:
-        c = o.copy(); bpy.context.scene.collection.objects.link(c); c.location.x += x
+def gate(at, k, far, colors, haze, turn=24):
+    """Two halves of an arch that don't quite touch, so light falls through between them. k: size, far: how far behind the first one."""
+    x, inside, leg, foot, point, outside = at; v = 4.0; b = Blocks(); w = round((inside + leg) * k / v); half, deep, gap = inside * k / v, max(3, round(30 * k / v)), 1.4 * k + .3; rng = np.random.default_rng(int(k * 100)); a, c, rim = colors; t = math.radians(turn)
+    for i in range(-w, w):
+        d = abs(i + .5)
+        for z in range(round(outside * k / v)):
+            h = z * v / k; hole = d < half * (1 if h < foot else max(0, 1 - (h - foot) / (point - foot))); shoulder = foot * 1.0
+            body = d < w * (1 if h < shoulder else max(0, 1 - ((h - shoulder) / (outside - shoulder)) ** 1.35))
+            if hole or not body or d < gap: continue
+            joint = z % 7 == 0 or (h < foot and (round(d) + (3 if z // 7 % 2 else 0)) % 9 == 0); lit = d - half * (1 if h < foot else max(0, 1 - (h - foot) / (point - foot))) < 1.6 or d < gap + 1.2; tone = rng.random() ** 3
+            for y in range(deep): b.set(i, y, z, rim if lit and y < 2 else c if joint or tone > .93 else a)
+    o = solid('gate', b, hazy('gate', haze, 60, 480, .92), (0, 0, 0), v, grain=.05); o.rotation_euler[2] = t; o.location = (x - .1 * far, far, 0); return o
 
-def hall():
-    v = V; i0, j0, X, Y = lattice(-150, LONG + 150, -70, 170, v); n = int(310 / v); Z = ((np.arange(n) + .5) * v)[None, None, :].astype(np.float32); x, y = X[..., None].astype(np.float32), Y[..., None].astype(np.float32)
-    f = lambda cell, seed, cy: (noise(x, Z, cell, seed, cy) - .5).astype(np.float32)
-    wall = 78 + 84 * f(210, 41, 130) + 40 * f(80, 42, 60) + 18 * f(30, 43, 24) - 120 * np.clip((Z - 160) / 140, 0, 1) ** 1.8 - 50 * np.clip((36 - Z) / 36, 0, 1) ** 1.4
-    occ = y > wall
-    for cx, w, h, slit in ARCHES:
-        d = np.abs(wrapx(x - cx + 16 * f(60, 44, 50))); t = np.clip((Z - .4 * h) / (.6 * h), 0, 1); flare = np.clip((130 - y) * .28, 0, 60)
-        occ &= ~((d < w * np.sqrt(np.clip(1 - t ** 1.8, 0, 1)) + flare * (1 - .5 * t)) & (Z < h + flare * .5) & (Z > 5))
-        if slit: occ &= ~(d < slit * np.clip(1.6 - (Z - h) / 90, .3, 1) + flare * .15)
-    a, b, c, light = (lin(h) for h in ('#3d7d9c', '#2b6386', '#5fa3b6', '#9ad6dc')); inside = (X > -140) & (X < LONG + 140) & (Y < 172); occ &= inside[..., None]
-    def paint(i, j, k, up):
-        px, pz = X[i, j], (k + .5) * v; n1, n2, n3 = (noise(px, pz, *q)[:, None] for q in ((70, 45, 26), (24, 46, 9), (9, 47, 7))); col = ((a * n1 + b * (1 - n1)) * (1 - .35 * n2) + c * .35 * n2) * (.86 + .28 * n3); return col * .5 + light * .5 if up else col
-    shell('hall', occ, paint, i0, j0, hazy('hall', '#16406f' if NIGHT else '#c9f4f2', 20, 190, .72, .5, 40), v)
-    ice, gold = crystal_paint('ice', 1.5 if NIGHT else .22), crystal_paint('gold', 1.7 if NIGHT else .25); k = 0
-    for cx, cy, cz, big, count, tint, up in [(60, 18, 0, 92, 7, 'ice', 1), (365, 6, 0, 118, 8, 'teal', 1), (432, 20, 0, 52, 5, 'gold', 1), (716, 14, 0, 104, 8, 'ice', 1), (800, 0, 0, 58, 6, 'teal', 1), (975, 10, 0, 74, 6, 'gold', 1), (1150, 2, 0, 84, 7, 'teal', 1),
-                                         (330, 12, 262, 78, 7, 'ice', -1), (735, 14, 270, 92, 7, 'teal', -1), (985, 10, 262, 66, 6, 'ice', -1), (95, 16, 268, 60, 6, 'teal', -1)]:
-        k += 1; o = rods(f'c{k}', cluster(k + 3, count, big, tint), gold if tint == 'gold' else ice, 2.7); o.location = (cx, cy, cz)
-        if up < 0: o.rotation_euler = (math.pi, 0, k)
-        spread(o, [LONG] if cx < 150 else [-LONG] if cx > LONG - 150 else [])
-    for (x0, y0, z0), (x1, y1, z1), r, tint in [((300, 30, -8), (500, 12, 282), 11, 'ice'), ((840, 34, -8), (690, 10, 285), 13, 'ice'), ((1010, 26, -8), (1130, 14, 280), 9, 'teal'), ((20, 30, 120), (150, 18, 285), 8, 'ice')]:
-        d = np.array((x1 - x0, y1 - y0, z1 - z0), float); k += 1; rods(f'beam{k}', [((x0, y0, z0), d, float(np.linalg.norm(d)) + 60, r, tint)], ice, 2.9)
+def rock(view, colors, haze, turn=24):
+    """The cave around the gate, in big cubes and small ones. It comes toward us at the sides and at the top."""
+    (wide, high), (gx, inside, leg, foot, point, outside) = view['size'], view['gate']; v = 4.4; q = v / math.sqrt(2); i0, j0, X, Y = lattice(-40, wide + 40, -90, 190, v); n = int((high + 60) / v); t = math.radians(turn)
+    def lump(m, seed):                              # one size of cubes: is each one solid, and which shade does it have
+        I, J, K = (np.arange(c) + o for c, o in ((X.shape[0], i0), (X.shape[1], j0), (n, 0))); ci, cj, ck = I // m, J // m, K // m; ui, uj, uk = (np.arange(c.min(), c.max() + 1) for c in (ci, cj, ck)); rng = np.random.default_rng(seed)
+        x = ((ui[:, None] - uj[None, :]) * m * q)[..., None]; y = ((ui[:, None] + uj[None, :] + 1) * m * q)[..., None]; z = ((uk + .5) * m * v)[None, None, :]; shape = (len(ui), len(uj), len(uk)); shade = rng.random(shape)
+        far = np.clip((np.abs(x - gx) - inside - leg) / 260, 0, 1); up = np.clip((z - outside * .72) / (high - outside * .72 + 30), 0, 1)
+        wall = 96 - 128 * far ** .75 - 100 * up ** 1.4 + 74 * (noise(x, z, 130, 41, 110) - .5) + 30 * (rng.random(shape) - .5) - 44 * np.clip((30 - z) / 30, 0, 1); pick = np.ix_(ci - ui[0], cj - uj[0], ck - uk[0]); return np.broadcast_to(y > wall, shape)[pick], shade[pick], pick, shape
+    big, tone, pick, shape = lump(6, 3); small, tone2, *_ = lump(3, 4); split = (np.random.default_rng(5).random(shape) < .5)[pick]; occ = np.where(split, small, big); tone = np.where(split, tone2, tone); Z = ((np.arange(n) + .5) * v)[None, None, :]
+    along, deep = (X - gx) * math.cos(t) + Y * math.sin(t), -(X - gx) * math.sin(t) + Y * math.cos(t)              # seen from the gate: sideways, and into the mountain
+    roof = np.where(Z < foot, 1, np.clip(1 - ((Z - foot) / (outside - foot)) ** 1.35, .03, 1)); side = np.abs(X - gx)[..., None]; occ &= ~((side < (inside + leg * .3) * roof) & (Z < outside * .97) & (Y > -60)[..., None]); occ &= ~((deep[..., None] < -4) & (np.abs(along)[..., None] < (inside + leg + 6) * roof) & (Z < outside + 8))
+    occ &= ((X > -36) & (X < wide + 36))[..., None]; a, b, c, light = (lin(h) for h in colors)
+    def paint(i, j, k, top):
+        px, pz = X[i, j], (k + .5) * v; f = tone[i, j, k][:, None]; g = noise(px, pz, 120, 45, 60)[:, None]; col = (a * f + b * (1 - f)) * (.94 + .12 * noise(px, pz, 7, 47, 6)[:, None]) + c * .3 * np.clip(g - .4, 0, 1); return col * .55 + light * .45 if top else col
+    shell('rock', occ, paint, i0, j0, hazy('rock', haze, 60, 420, .5, .2, 26), v)
 
-def roof():
-    v = V; i0, j0, X, Y = lattice(-150, LONG + 150, -20, 60, v); n = int(150 / v); Z = ((np.arange(n) + .5) * v)[None, None, :]
-    c = 74 + 46 * (noise(X, Y, 200, 71) - .5) + 26 * (noise(X, Y, 60, 72) - .5) + 10 * (noise(X, Y, 18, 73) - .5); rng = np.random.default_rng(4)
-    for _ in range(46):
-        px, py, w, h = rng.uniform(0, LONG), rng.uniform(-14, 40), rng.uniform(7, 17), rng.uniform(14, 52); r = np.hypot(wrapx(X - px), Y - py) / w; c = np.minimum(c, np.where(r < 1, c - h * np.clip(1 - r, 0, 1) ** .9, 999))
-    occ = (Z > c[..., None]) & ((X > -140) & (X < LONG + 140) & (Y < 62) & (Y > -22))[..., None]; a, b = lin('#27587a'), lin('#1c4261')
-    def paint(i, j, k, up):
-        px, pz = X[i, j], (k + .5) * v; t = noise(px, pz, 40, 74, 16)[:, None]; return (a * t + b * (1 - t)) * (.85 + .3 * noise(px, pz, 9, 75, 7)[:, None]) * (1.15 if up else 1)
-    shell('roof', occ, paint, i0, j0, paint_material('roof', .9, 0), v)
+def glow(gx, light, power, y=-170, z=100, size=150):
+    d = bpy.data.lights.new('glow', 'AREA'); d.energy = power; d.color = lin(light); d.shape = 'DISK'; d.size = size; o = bpy.data.objects.new('glow', d); o.location = (gx, y, z); o.rotation_euler = (math.radians(90), 0, 0); bpy.context.scene.collection.objects.link(o); return o
+
+def backdrop(at, core, edge, power, size):
+    """The light at the end: bright in the middle, softer around it."""
+    m = bpy.data.materials.new('light'); m.use_nodes = True; t = m.node_tree; new, L = t.nodes.new, t.links.new; e, g, d, r, mix = new('ShaderNodeEmission'), new('ShaderNodeNewGeometry'), new('ShaderNodeVectorMath'), new('ShaderNodeMapRange'), new('ShaderNodeMix'); mix.data_type = 'RGBA'; d.operation = 'DISTANCE'
+    flat = new('ShaderNodeVectorMath'); flat.operation = 'MULTIPLY'; flat.inputs[1].default_value = (1, 1, 2); L(g.outputs['Position'], flat.inputs[0]); L(flat.outputs[0], d.inputs[0]); d.inputs[1].default_value = (at[0], at[1], at[2] * 2); L(d.outputs['Value'], r.inputs['Value']); r.inputs['From Min'].default_value, r.inputs['From Max'].default_value = size * .15, size; r.interpolation_type = 'SMOOTHSTEP'; L(r.outputs[0], mix.inputs[0]); mix.inputs[6].default_value, mix.inputs[7].default_value = (*lin(core), 1), (*lin(edge), 1)
+    L(mix.outputs[2], e.inputs[0]); e.inputs[1].default_value = power; L(e.outputs[0], t.nodes['Material Output'].inputs[0]); x, y, z = at; me = bpy.data.meshes.new('light'); me.from_pydata([(x - 700, y, -300), (x + 700, y, -300), (x + 700, y, 700), (x - 700, y, 700)], [], [(0, 1, 2, 3)]); me.materials.append(m); bpy.context.scene.collection.objects.link(bpy.data.objects.new('light', me))
+
+def build(view):
+    gx, inside = view['gate'][:2]; N = NIGHT; mist = '#3f9fc8' if N else '#c4eeea'; t = math.radians(24)
+    stone = [('#5f86ae', '#48698f', '#bfeeff'), ('#5f9cbd', '#4d88aa', '#d3f7ff'), ('#6fb4cf', '#5da3c0', '#e6fdff')] if N else [('#7ea3ad', '#648a95', '#fff3cc'), ('#8fb8bd', '#76a3aa', '#fff7dc'), ('#a5cdcd', '#8dbabb', '#ffffff')]
+    for k, far, colors in ((1, 0, stone[0]), (.63, 170, stone[1]), (.4, 320, stone[2]), (.25, 440, stone[2])): gate(view['gate'], k, far, colors, mist)
+    rock(view, ('#1c4470', '#122f55', '#27608c', '#3a7ea6') if N else ('#2a86a0', '#1a6484', '#48a4b6', '#86d2d8'), '#174a78' if N else '#8fdfe4'); rng = np.random.default_rng(12); cold, warm = [], []
+    for x, big, count, tint, y in view['bunches']: (warm if tint == 'gold' else cold).extend(bunch(rng, x, y - 20, -4, big, count, tint))
+    for x in range(-10, view['size'][0] + 20, 17):
+        if abs(x - gx) > view['gate'][1] * .95: cold.extend(bunch(rng, x + rng.uniform(-7, 7), rng.uniform(-46, -24), -4, rng.uniform(9, 24), 3, ['ice', 'teal', 'teal'][rng.integers(0, 3)]))
+    for x, z, big, count, tint in view['hang']: cold.extend(bunch(rng, x, -40, z, big, count, tint, True, .7))
+    rods('cold', cold, crystal_paint('cold', 1.1 if N else .25)); rods('warm', warm, crystal_paint('warm', 1.9 if N else .35))
+    backdrop((gx - 50, 900, -46), '#f2ffff' if N else '#fffdf0', mist, 1.0, 170); glow(gx, '#8fdcff' if N else '#fff0c8', 1.1e6 if N else 6e5)
+    floor = Blocks().fill((-70, 70), (0, 62), (0, 0), '#4fb2d0' if N else '#dff3ee'); o = solid('floor', floor, hazy('floor', mist, 0, 230, 1.0), (0, 0, 0), 5); o.location = (gx, -4, -3)
 
 if __name__ == '__main__':
-    path, q, spp = sys.argv[1], float(sys.argv[2]), int(sys.argv[3])
-    for job in sys.argv[4:] or ['hall', 'roof']:
-        t0 = time.time(); reset()
-        if NIGHT: world([(0, '#1a3f70'), (.5, '#0f2750'), (1, '#0a1a3a')], .5); sun((-.4, -.8, .6), '#7fa8ff', .35, 30)
-        else: world([(0, '#d6fbf8'), (.4, '#9fe2ee'), (1, '#62b6da')], .62); sun((-.45, -.75, .7), '#f0fdff', 1.25, 25); sun((.25, .8, .6), '#fff0c8', 3.2, 6)
-        dict(hall=hall, roof=roof)[job](); import resource; print('built', job, round(time.time() - t0, 1), 's, memory', resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024, 'MB,', sum(len(o.data.polygons) for o in bpy.data.objects if o.type == 'MESH'), 'sides'); camera(*dict(hall=HALL, roof=ROOF)[job], q); shoot(f'{path}/{job}.png', spp); print('took', round(time.time() - t0, 1))
+    t0 = time.time(); path, q, spp = sys.argv[1], float(sys.argv[2]), int(sys.argv[3]); view = VIEWS[sys.argv[4] if len(sys.argv) > 4 else 'wide']; reset()
+    if NIGHT: world([(0, '#2a5a94'), (.5, '#1a3f78'), (1, '#122c5c')], .7)
+    else: world([(0, '#d6fbf8'), (.4, '#9fe2ee'), (1, '#62b6da')], .42); sun((-.5, -.7, .75), '#f4fdff', .8, 14)
+    build(view); print('built', round(time.time() - t0, 1)); camera(0, 0, *view['size'], q); shoot(path, spp); print('took', round(time.time() - t0, 1))

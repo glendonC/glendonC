@@ -29,7 +29,7 @@ Continue the redesign of my GitHub profile README. Repository `glendonC/glendonC
 
 **In progress: a place of its own for each card**
 - Seorak's logo is a mountain, and the name is a real mountain in Korea. New background: its granite spires with pines and a small pavilion, above a sea of clouds, seen from a path near the top. Height is performance.
-- Salidium's logo is a stone arch and rocks. New background: a crystal cave with stone arches and still water. The shiba brings the light: dark ahead, lit behind. Going inside is understanding.
+- Salidium's logo is a stone arch and rocks. New background: deep inside a mountain, a stone gate with a gap at its top and light behind it, more gates nested inside it, crystals all around, and still water that mirrors everything. Going inside is understanding.
 - Nothing is shared between the two except the shiba, the hop and the lettering. At most one of them has a moon.
 
 **How it works**
@@ -41,5 +41,6 @@ Continue the redesign of my GitHub profile README. Repository `glendonC/glendonC
 Light and dark, computer and phone width, animations off, Chrome, Firefox and WebKit with GitHub's own header (`default-src 'none'; style-src 'unsafe-inline'; sandbox`), a steady 60 frames a second, valid XML, and GitHub's own rendering of the README on the branch.
 
 **State**
-- Finished and saved on the branch: the README, all eight cards with the approved animation, and the old backgrounds.
-- Being drawn: the new backgrounds (`shiba/ground.py`, `shiba/peaks.py`, `shiba/cave.py`). They are not wired into `cards.py` yet.
+- Commit `4c904d4` is the last version where everything is finished and fits together: the README, all eight cards, the approved animation, and the old backgrounds. The files in `assets/` are still from that commit.
+- The new backgrounds are drawn and wired into `cards.py` for the computer size, day and night, and look good. The animation code in `cards.py` was not touched.
+- Left to do: the phone size (`peaks.py ... tall`, `cave.py ... tall`), a moon for Seorak at night (a new one, only there), something that moves in the cave, full quality renders, `make.sh`, the alt texts in `README.md`, and all the checks above. After that delete the scripts that nothing uses anymore: `land.py`, `cloud.py`, `moon.py`, `pine.py`, `gem.py`.
