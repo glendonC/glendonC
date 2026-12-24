@@ -1,5 +1,13 @@
-<p align="center">
-  <a href="https://github.com/twinkling-reality/seorak"><picture><source media="(max-width: 768px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/glendonC/glendonC/main/assets/agent-night-phone.svg"><source media="(max-width: 768px)" srcset="https://raw.githubusercontent.com/glendonC/glendonC/main/assets/agent-day-phone.svg"><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/glendonC/glendonC/main/assets/agent-night.svg"><img width="820" src="https://raw.githubusercontent.com/glendonC/glendonC/main/assets/agent-day.svg" alt="Someone points at a giant shiba behind a desk marked AI AGENT and says: fix it. The shiba types on a tiny laptop and says: done! Really? The shiba looks away, ducks behind the laptop, and comes back up with a big bone in its mouth."></picture></a>
-  <a href="https://github.com/twinkling-reality/seorak"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/glendonC/glendonC/main/assets/seorak-night.svg"><img width="408" src="https://raw.githubusercontent.com/glendonC/glendonC/main/assets/seorak-day.svg" alt="Seorak. Agent performance: how well did it do? The shiba hops along a bar chart where every bar is a run. The good runs are tall and green. This run is short and red, and the shiba looks away."></picture></a>
-  <a href="https://github.com/twinkling-reality/salidium"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/glendonC/glendonC/main/assets/salidium-night.svg"><img width="408" src="https://raw.githubusercontent.com/glendonC/glendonC/main/assets/salidium-day.svg" alt="Salidium. Understand your agent: what did it really do? The shiba hops through its steps, and each one becomes a box in a diagram: it ran a command, wrote some code, got distracted by a bone, and said done."></picture></a>
-</p>
+<a href="https://github.com/twinkling-reality/seorak"><picture>
+  <source media="(max-width: 768px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/glendonC/glendonC/main/assets/seorak-night-phone.svg">
+  <source media="(max-width: 768px)" srcset="https://raw.githubusercontent.com/glendonC/glendonC/main/assets/seorak-day-phone.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/glendonC/glendonC/main/assets/seorak-night.svg">
+  <img width="846" src="https://raw.githubusercontent.com/glendonC/glendonC/main/assets/seorak-day.svg" alt="Seorak: agent performance. A shiba hops through the mountains and raises a bar with every landing, green with a check or red with a cross.">
+</picture></a>
+
+<a href="https://github.com/twinkling-reality/salidium"><picture>
+  <source media="(max-width: 768px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/glendonC/glendonC/main/assets/salidium-night-phone.svg">
+  <source media="(max-width: 768px)" srcset="https://raw.githubusercontent.com/glendonC/glendonC/main/assets/salidium-day-phone.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/glendonC/glendonC/main/assets/salidium-night.svg">
+  <img width="846" src="https://raw.githubusercontent.com/glendonC/glendonC/main/assets/salidium-day.svg" alt="Salidium: agent understanding. A shiba hops over still water and leaves a box behind for every step: a command, a search, some code, a bone.">
+</picture></a>
