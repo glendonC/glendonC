@@ -36,7 +36,7 @@ Continue the redesign of my GitHub profile README. Repository `glendonC/glendonC
 - The rock behind Salidium's name stays plain and dark, and Seorak's sky is deep blue up there, so the small line can be read (at least 3 to 1).
 
 **How it works**
-- `shiba/*.py` are Blender scripts (bpy 4.5.18, Python 3.11) that render every piece as a PNG. `shiba/make.sh` renders everything (about half an hour) and `shiba/cards.py` builds the SVG cards into `assets/`. The top of `make.sh` says how to install it.
+- `shiba/*.py` are Blender scripts (bpy 4.5.18, Python 3.11) that render every piece as a PNG. `shiba/make.sh` renders everything (up to half an hour) and `shiba/cards.py` builds the SVG cards into `assets/`. The top of `make.sh` says how to install it.
 - `dog.py`, `pose.py`, `hop.py`: the shiba. `boxes.py`: what it lands on. `letters.py`: the names. `peaks.py`, `meadow.py`, `moon.py`: Seorak's place. `cave.py`, `fossil.py`: Salidium's place. `vox.py`, `ground.py`: shared tools.
 - The far picture behind the shiba stands still. Closer things pass by: Seorak's meadow and cloud bank, Salidium's small islands.
 - GitHub runs no scripts in a README, so everything moves with CSS inside the SVG, and the pictures are embedded as WebP.
@@ -47,6 +47,8 @@ Continue the redesign of my GitHub profile README. Repository `glendonC/glendonC
 Light and dark, computer and phone width, animations off, Chrome, Firefox and WebKit with GitHub's own header (`default-src 'none'; style-src 'unsafe-inline'; sandbox`), a steady 60 frames a second, valid XML, and GitHub's own rendering of the README on the branch.
 
 **State**
-- Finished and saved on this branch: the README and all eight cards with the new places, at full quality, day and night, computer and phone.
-- Being checked right now: three browsers, frame rate, page layout, animations off, GitHub's own rendering, fresh viewers, a rebuild from a clean copy.
+- Saved on this branch and complete: the README and all eight cards (the summit, and the dig with the gate and the golden bone). All checks passed: three browsers, 60 frames a second, layout, animations off, GitHub's own rendering, a rebuild from a clean copy.
+- A fresh first-time visitor then said: two clearly different places, but the gate looks like a doghouse, the dig is cluttered, both cards have a pale pointed thing on the right with an orange prize, both are navy at night, the clouds look like boulders at night, and the bars climb and then drop for no reason.
+- In progress because of that: Salidium becomes one idea. No gate, crystals, egg or loose bones. The shiba stands nose to nose with a giant T-rex skull in the rock (on a phone it is behind its tail), every landing knocks more rock off until the whole skull is free, then its jaw clacks. Deep green rock at night instead of navy. The boxes sit in the water. On Seorak the green bars climb steadily until the red one, and the clouds get softer.
+- If that isn't on this branch yet, the version here is a finished fallback.
 - Waiting for my yes: putting it on `main`. Delete this file first.

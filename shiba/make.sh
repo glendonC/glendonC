@@ -1,5 +1,5 @@
 #!/bin/bash
-# Renders every piece by day and by night, then builds the cards into ../assets. About half an hour on 4 cores.
+# Renders every piece by day and by night, then builds the cards into ../assets. Up to half an hour on 4 cores.
 # First time: python3.11 -m venv venv && venv/bin/pip install bpy==4.5.18 pillow fonttools
 # When only the timing or the words change, cards.py alone is enough.
 set -e; cd "$(dirname "$0")"; P=${PYTHON:-venv/bin/python}; S=${1:-32}      # samples: 4 for a quick look, 32 for the real thing
