@@ -3,8 +3,9 @@ Every one is measured from the middle of its top. Usage: boxes.py folder scale s
 import sys
 from vox import *
 B, TURN = 6.2, 24                                               # size of a block, and the same turn as the names
-W, D, TALL, HIGH = 17, 12, 26, 12                               # a bar is TALL blocks high, a box HIGH
-BAR, BOX, DOT, TUFT = (-72, -172, 144, 188), (-72, -90, 144, 106), (-8, -8, 16, 16), (-34, -8, 68, 30)      # left, bottom, width, height
+W, D, TALL = 17, 12, 26                                         # a bar is TALL blocks high
+HIGH = {'prompt': 12, 'code': 13, 'look': 14, 'bone': 14}        # the boxes stand in the water, so each has its own height
+BAR, BOX, DOT, TUFT = (-72, -172, 144, 188), (-72, -100, 144, 116), (-8, -8, 16, 16), (-34, -8, 68, 30)      # left, bottom, width, height
 
 ICONS = {
   'check':  ['........##', '.......###', '......###.', '##...###..', '###.###...', '.#####....', '..###.....'],
@@ -41,9 +42,9 @@ if __name__ == '__main__':
     want = lambda name: not only or name in only
     for name, colors, icon in (('good', GREEN, 'check'), ('bad', RED, 'cross')):
         if want(name): reset(); day(); put(box(W, D, TALL, *colors, icon), W, D, TALL, emit=glow); shot('bar-' + name, BAR)
-    if want('pad'): reset(); day(); put(box(W, D, 2, '#f4f8fc', '#c2d3e2', '#ffffff'), W, D, 2); shot('bar-pad', BAR)
+    if want('pad'): reset(); day(); put(box(W, D, 2, '#f4f8fc', '#c2d3e2', '#ffffff'), W, D, 2, emit=glow); shot('bar-pad', BAR)
     for name, colors in STEPS.items():
-        if want(name): reset(); day(); put(box(W, D, HIGH, *colors, name), W, D, HIGH, emit=glow); shot('step-' + name, BOX, (('', PITCH), ('-m', -PITCH)))
+        if want(name): reset(); day(); put(box(W, D, HIGH[name], *colors, name), W, D, HIGH[name], emit=glow); shot('step-' + name, BOX, (('', PITCH), ('-m', -PITCH)))
     for name, c in (('dot', '#ffd873' if NIGHT else '#ffe08a'),):
         if want('dot'): reset(); day(); put(Blocks().fill((0, 0), (0, 0), (0, 0), c), 1, 1, 0.5, emit=0.6 if NIGHT else 0.35); shot(name, DOT)
     if want('tuft'):

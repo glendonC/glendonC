@@ -1,4 +1,4 @@
-"""The meadow at the top: a strip that repeats every LONG units. Boulders, stone stacks and red pines stand along its far edge.
+"""The meadow at the top: a strip that repeats every LONG units. Low dwarf pines grow along its far edge.
 The dog's track is at y = 0 and z = 0. Usage: meadow.py out.png scale samples [left width]"""
 from ground import *
 BASE = 8                                   # layers of ground below the track
@@ -56,20 +56,15 @@ def meadow():
                     if math.hypot(di - oi, (dj - oj) * 1.1) <= r:
                         for lvl in range(high): put(i + di, j + dj, z + lvl, c, c * .95)
             z += high
-    def pine(x, y, high, lean, pads):
-        i, j = at(x, y); bark = pick('#c06a42', '#9c5334'); leaf = pick('#5cb377', '#4aa269', '#2f7f55'); z0 = K[i, j]; bend = lambda t: lean * 4 * math.sin(math.pi * 1.1 * max(0, t - .45) / .55)       # straight at first, then it wanders
-        for lvl in range(high):
-            s_ = round(bend(lvl / high))
-            for di, dj in ((0, 0), (1, 0), (0, 1), (1, 1)) if lvl < high * .7 else ((0, 0), (1, 0)): put(i + s_ + di, j - s_ + dj, z0 + lvl, bark[1 if lvl % 3 == 0 else 0], bark[1 if lvl % 4 == 0 else 0])
-        for t, side, r in pads:                                                                  # the needles sit in flat round clouds
-            s_ = round(bend(t)) + side; z = z0 + round(t * high)
-            for di in range(-8, 9):
-                for dj in range(-8, 9):
-                    d = math.hypot(di + dj, (di - dj) * .74) / 1.42 + .35 * ((di * 3 + dj * 5) % 3 - 1)
-                    for lvl, w in ((-1, .72), (0, 1), (1, .9), (2, .66), (3, .34)):
-                        if d <= r * w: put(i + s_ + di, j - s_ + dj, z + lvl, leaf[(di + 2 * dj) % 2] * (.88 + .06 * lvl) * rng.uniform(.95, 1.05), leaf[2] * (.9 + .06 * lvl))
-    # The bars stand GAP = 150 apart and move with the grass, so a tree at 31 + 150 * n always stands between two of them, and its crown is higher than any bar.
-    for n, high, lean, pads in ((2, 38, 1, ((1.02, 0, 4.6), (.9, -4, 4.4), (.84, 4, 4.2), (.75, -2, 2.6))), (5, 42, -1, ((1.02, 0, 4.8), (.92, 4, 4.6), (.84, -4, 4.8), (.76, 3, 3))), (7, 35, 1, ((1.02, 0, 4.2), (.9, 3, 4), (.82, -3, 3.4)))): pine(31 + 150 * n, 178, high, lean, pads)
+    def shrub(x, y, r, high):
+        """Dwarf pine: up here in the wind it only grows as high as a knee."""
+        i, j = at(x, y); leaf = pick('#5cb377', '#3f9a62', '#2a7450'); reach = int(r) + 1
+        for di in range(-reach, reach + 1):
+            for dj in range(-reach, reach + 1):
+                d = math.hypot(di, dj) / r + rng.uniform(-.12, .12); tall_ = math.ceil(high * (1 - d * d) ** .5 + rng.uniform(-.6, .5)) if d < 1 else 0
+                for lvl in range(tall_): last = lvl == tall_ - 1; put(i + di, j + dj, K[i, j] + lvl, leaf[0 if last and rng.random() < .55 else 1] * rng.uniform(.94, 1.06), leaf[2] * (.86 + .09 * lvl))
+    for x, y, parts in ((70, 184, ((0, 0, 4.6, 4), (34, 8, 3.4, 3), (-30, 10, 3, 2.4))), (298, 192, ((0, 0, 3.8, 3.4), (26, -8, 2.8, 2.4))), (512, 186, ((0, 0, 5, 4.4), (-36, 6, 3.6, 3), (34, 10, 4, 3.4), (62, 0, 2.6, 2))), (760, 190, ((0, 0, 3.6, 3), (30, 6, 4.4, 4))), (985, 184, ((0, 0, 4.8, 4.2), (38, 4, 3.2, 2.6), (-32, -4, 2.8, 2.2)))):
+        for dx, dy, r, high in parts: shrub(x + dx, y + dy, r, high)
     # tufts of grass, and flowers in patches
     spots = np.concatenate([free(44, 210), free(-320, -40)]); rng.shuffle(spots)
     for i, j in spots[:300]:
