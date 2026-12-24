@@ -17,8 +17,8 @@ FONT = TTFont(HERE / 'ChakraPetch-SemiBold.ttf')
 CARDS = [dict(file='seorak', name='SEORAK', line='Agent performance', scene='climb'),
          dict(file='salidium', name='SALIDIUM', line='Agent understanding', scene='trail')]
 
-WIDE = dict(w=846, h=400, r=16, sign=(44, 92), size=20.5, moon=(322, 146, .78))   # a computer. moon: middle, and how big
-PHONE = dict(w=470, h=500, r=23, sign=(30, 96), size=22, moon=(206, 198, .72))     # a phone, where this is shrunk to about 324 pixels
+WIDE = dict(w=846, h=400, r=16, sign=(44, 92), size=20.5, moon=(316, 150, .7))   # a computer. moon: middle, and how big
+PHONE = dict(w=470, h=500, r=23, sign=(30, 96), size=22, moon=(150, 206, .62))     # a phone, where this is shrunk to about 324 pixels
 
 SLANT, PITCH = math.radians(24), math.radians(10)
 PLANE = f'{math.cos(SLANT):.4f} {-math.sin(SLANT) * math.sin(PITCH):.4f} 0 {math.cos(PITCH):.4f}'  # the name stands on this plane, and so do the words under it
@@ -33,12 +33,18 @@ def data(im, quality):
 
 def load(O, name, k=1):
     im = Image.open(O / f'{name}.png').convert('RGBA')
-    if O.name == 'night' and name[:4] in ('hop-', 'face'): im = ImageEnhance.Brightness(im).enhance(1.22)      # the dog should stand out at night
+    if O.name == 'night' and name[:4] in ('hop-', 'face'):                                                       # moonlight alone turns orange fur olive, so half of its color comes from the day
+        a, b = (np.asarray(i, float) for i in (ImageEnhance.Brightness(im).enhance(1.22), Image.open(O.parent / 'day' / f'{name}.png').convert('RGBA'))); a = a.copy(); a[..., :3] = a[..., :3] * .5 + b[..., :3] * (.37, .395, .46); im = Image.fromarray(a.clip(0, 255).round().astype(np.uint8), 'RGBA')
     return im if k == 1 else im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
 
 def wrap(im, px):
     """Adds a bit of the other end to both ends, so two copies side by side show no seam."""
     a = np.asarray(im); return Image.fromarray(np.concatenate([a[:, -px:], a, a[:, :px]], 1))
+
+def sunken(im, water, share=.4, fade=.75):
+    """How a picture looks as a reflection: some of the water's color in it, and fainter further down."""
+    a = np.asarray(im, float).copy(); rows = np.where(a[..., 3].max(1) > 5)[0]; down = np.clip((np.arange(len(a)) - rows[0]) / (rows[-1] - rows[0]), 0, 1)[:, None]
+    a[..., :3] = a[..., :3] * (1 - share) + np.array([int(water[i:i + 2], 16) for i in (1, 3, 5)]) * share; a[..., 3] *= 1 - fade * np.clip(down * 1.25 - .25, 0, 1); return Image.fromarray(a.clip(0, 255).round().astype(np.uint8), 'RGBA')
 
 def image(im, name, x, y, w, h, quality=80):
     return f'<image x="{n(x)}" y="{n(y)}" width="{n(w)}" height="{n(h)}" preserveAspectRatio="none" href="{data(im, quality)}"/>'
@@ -86,6 +92,7 @@ def sign(O, v, card, ink):
 
 def page(v, style, defs, body):
     W, H = v['w'], v['h']
+    defs += f'<radialGradient id="soft">{stops((0, "#0b2545", .5), (.5, "#0b2545", .3), (1, "#0b2545", 0))}</radialGradient>'
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}"><style>{style}@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>'
             f'<defs><clipPath id="card"><rect width="{W}" height="{H}" rx="{v["r"]}"/></clipPath>{defs}</defs><g clip-path="url(#card)">{body}</g></svg>')
 
@@ -95,6 +102,7 @@ def page(v, style, defs, body):
 HOP, FLY, SPOTS, GAP = 1.3, .5, 7, 150            # seconds from landing to landing, seconds in the air, spots in one loop, pixels between them
 LOOP, PACE = HOP * SPOTS, GAP / HOP               # seconds in one loop, pixels a second
 STAND, SWAY = HOP - FLY, PACE * (HOP - FLY) / 2   # how long it stands on a spot, and how far it drifts with it
+SET = 30                                          # its paws are this far left of the point the pictures of it turn around
 BODY, NECK, BAR, BOX, DOT, TUFT = (-120, -26, 240, 210), (-62, -14, 124, 122), (-72, -172, 144, 188), (-72, -90, 144, 106), (-8, -8, 16, 16), (-34, -8, 68, 30)   # as in hop.py and boxes.py
 MOVES = [(0, 'land'), (.05, 'squash'), (.11, 'deep'), (.2, 'squash'), (.27, 'up'), (.37, 'stand'), (.6, 'crouch'), (.73, 'launch'), (.82, 'rise'), (.93, 'top'), (1.12, 'fall')]
 NECKS = dict(land=(2.2, 85.4), squash=(4, 75.1), deep=(5.2, 66.8), up=(3.1, 92.4), stand=(3.7, 88.5), crouch=(5, 80.4), launch=(.3, 111.5), rise=(1.4, 122), top=(3.7, 109), fall=(2.6, 90.1))    # printed by hop.py
@@ -127,7 +135,7 @@ def dog(O, path, moods):
            + f'@keyframes neck{{' + ''.join(f'{100 * t / HOP:.2f}%{{{shift(NECKS[m][0], -NECKS[m][1])}}}' for t, m in MOVES) + f'}}.neck{{animation:neck {HOP}s step-end infinite}}'
            + keys('shade', HOP, [(0, 'opacity:.7'), (.06, 'opacity:1'), (STAND - .06, 'opacity:1'), (STAND + .06, 'opacity:0'), (HOP - .1, 'opacity:0'), (HOP, 'opacity:.7')]))
     first = lambda html, name, spots, i: html.replace(f'<g class="{name}">', f'<g class="{name}" transform="translate({n(spots[i][0])} {n(spots[i][1])})">')
-    return (f'<g class="dog" transform="translate({n(at(STILL)[0])} {n(at(STILL)[1])})"><ellipse class="shade" cx="-8" cy="1" rx="42" ry="5.5" fill="#0b2545" fill-opacity=".3"/>{first(body, "body", bs, order.index(pose))}'
+    return (f'<g class="dog" transform="translate({n(at(STILL)[0])} {n(at(STILL)[1])})"><ellipse class="shade" cx="{2 - SET}" cy="-1" rx="58" ry="10" fill="url(#soft)"/>{first(body, "body", bs, order.index(pose))}'
             f'<g class="neck" transform="translate({n(NECKS[pose][0])} {n(-NECKS[pose][1])})">{first(head, "face", hs, faces.index(mood))}</g></g>'), css
 
 def flight(start, end, top): return lambda s: start + (end - start) * s + 4 * top * s * (1 - s)
@@ -137,17 +145,19 @@ def flight(start, end, top): return lambda s: start + (end - start) * s + 4 * to
 RUNS = [(80, 1), (102, 1), (122, 1), (64, 0), (86, 1), (106, 1), (128, 1)]     # how high each bar goes, and whether the run went well
 PAD, UP = 12, .42                                                         # an empty spot is this high; a bar takes this long to rise
 
-def stars(wide, low, seed=12):
+def stars(wide, low, keep, seed=12):
+    """keep: the box around the name, where no stars belong."""
     rng = np.random.default_rng(seed); out = ''
     for i in range(int(wide * low / 1500)):
-        r = rng.choice([1.3, 2, 3], p=[.55, .33, .12]); out += f'<rect class="star" style="animation-delay:-{rng.uniform(0, 6):.1f}s" x="{rng.uniform(4, wide - 6):.0f}" y="{rng.uniform(5, low):.0f}" width="{r}" height="{r}"/>'
+        r, late, x, y = rng.choice([1.3, 2, 3], p=[.55, .33, .12]), rng.uniform(0, 6), rng.uniform(4, wide - 6), rng.uniform(5, low)
+        if not (keep[0] < x < keep[2] and keep[1] < y < keep[3]): out += f'<rect class="star" style="animation-delay:-{late:.1f}s" x="{x:.0f}" y="{y:.0f}" width="{r}" height="{r}"/>'
     return out
 STAR = '.star{fill:#fff;opacity:.85;animation:star 6s ease-in-out infinite}@keyframes star{0%,60%,100%{opacity:.85}80%{opacity:.2}}'
 
 def climb(O, v, card, night):
-    W, H = v['w'], v['h']; phone = W < 600; feet = H - (52 if phone else 46); trip = Trip(352 if phone else 540, W); base = feet - 34
+    W, H = v['w'], v['h']; phone = W < 600; feet = H - (52 if phone else 46); trip = Trip((352 if phone else 540) - SET, W); base = feet - 34
     im = load(O, 'peaks-tall' if phone else 'peaks'); high = im.height * W / im.width; mountain = image(im, 'peaks', 0, base - high, W, high, 82)
-    bank = image(wrap(load(O, 'bank'), 6), 'bank', -3, base - 62, 1206, 74, 76); grass = image(wrap(load(O, 'meadow'), 6), 'meadow', -3, feet - 138, 1206, 200, 66)
+    bank = image(wrap(load(O, 'bank'), 6), 'bank', -3, base - 62, 1206, 74, 76); grass = image(wrap(load(O, 'meadow'), 6), 'meadow', -3, feet - 190, 1206, 252, 66)
     # the bars. They come up out of the grass, so the part below it is cut off.
     a, b, c = [(x * math.cos(SLANT) - y * math.sin(SLANT), -(x * math.sin(SLANT) + y * math.cos(SLANT)) * math.sin(PITCH)) for x, y in ((-52.7, 37.2), (-52.7, -37.2), (52.7, -37.2))]
     ground = f'<clipPath id="soil"><path d="M-90-300V{n(a[1])}L{n(a[0])} {n(a[1])} {n(b[0])} {n(b[1])} {n(c[0])} {n(c[1])}H90V-300z"/></clipPath>'
@@ -166,20 +176,20 @@ def climb(O, v, card, night):
     for i, (tall, good) in enumerate(RUNS): t = i * HOP; moods += [(t, 'open'), (t + .08, 'shut'), (t + .2, ('wow' if tall > 120 else 'happy') if good else 'open')] + ([] if good else [(t + .26, 'oops')]) + [(t + .78, 'air')]
     pup, more = dog(O, path, moods)
     if night: mx, my, k = v['moon']; mountain = f'<circle cx="{mx}" cy="{my}" r="{n(210 * k)}" fill="url(#halo)"/>' + image(load(O, 'moon'), 'moon', mx - 92 * k, my - 92 * k, 184 * k, 184 * k, 82) + mountain
-    sky = [(0, '#0a1740'), (.45, '#1d4384'), (.8, '#5b8fc4')] if night else [(0, '#2f8be6'), (.5, '#8ccbf7'), (.8, '#fdf0d9')]
+    sky = [(0, '#0a1740'), (.45, '#1d4384'), (.8, '#5b8fc4')] if night else [(0, '#1c74dc'), (.36, '#3f97ea'), (.62, '#97d0f8'), (.84, '#fdf0d9')]
     style = (trip.passing() + css + more + (STAR if night else '') + f'.bank{{animation:bank 110s linear infinite}}@keyframes bank{{to{{transform:translateX(-1200px)}}}}'
-             + f'.grass{{animation:grass {1200 / PACE:.3f}s linear infinite}}@keyframes grass{{to{{transform:translateX(-1200px)}}}}')
+             + f'.grass{{animation:grass {1200 / PACE:.3f}s linear -{((GAP - trip.x + 510) % GAP) / PACE:.3f}s infinite}}@keyframes grass{{to{{transform:translateX(-1200px)}}}}')
     defs = (down('sky', *sky) + (f'<radialGradient id="halo">{stops((0, "#ffe9b5", .7), (.42, "#ffe2a6", .42), (.56, "#a9c4ff", .2), (1, "#7ea6ff", 0))}</radialGradient>' if night else '') + ground + f'<g id="bank">{bank}</g><g id="grass">{grass}</g>'
             + ''.join(f'<g id="{i}">{still(load(O, f), i, box, 82)}</g>' for i, f, box in (('good', 'bar-good', BAR), ('bad', 'bar-bad', BAR), ('pad', 'bar-pad', BAR), ('tuft', 'tuft', TUFT))))
-    body = (f'<path fill="url(#sky)" d="M0 0H{W}V{base}H0z"/>' + (stars(W, base - 150) if night else '') + mountain + '<g class="bank"><use href="#bank"/><use href="#bank" x="1200"/></g>'
-            + f'<g class="grass"><use href="#grass"/><use href="#grass" x="1200"/></g>{bars}<g transform="translate({trip.x} {feet})">{pup}</g>' + sign(O, v, card, '#0a1d44' if night else '#174a86'))
+    body = (f'<path fill="url(#sky)" d="M0 0H{W}V{base}H0z"/>' + (stars(W, base - 150, (v['sign'][0] - 14, v['sign'][1] - 66, v['sign'][0] + 214, v['sign'][1] + 42)) if night else '') + mountain + '<g class="bank"><use href="#bank"/><use href="#bank" x="1200"/></g>'
+            + f'<g class="grass"><use href="#grass"/><use href="#grass" x="1200"/></g>{bars}<g transform="translate({trip.x + SET} {feet})">{pup}</g>' + sign(O, v, card, '#0a1d44' if night else '#174a86'))
     return page(v, style, defs, body)
 
 # ---- Salidium: what did it do, and why? Every step it takes stays there as a box, deep inside the mountain. ----------------
 
 STEPS = [('prompt', 78), ('look', 86), ('code', 80), ('bone', 92), ('code', 82), ('prompt', 78), ('look', 87)]     # the picture on each box, and how high its top is above the water
 def trail(O, v, card, night):
-    W, H = v['w'], v['h']; phone = W < 600; water = H - (96 if phone else 66); line = water - (96 if phone else 70); trip = Trip(352 if phone else 540, W)
+    W, H = v['w'], v['h']; phone = W < 600; water = H - (96 if phone else 66); line = water - (96 if phone else 70); trip = Trip((352 if phone else 540) - SET, W)
     css, spots = '', ''; seen = trip.early - .1; dots = [(j + 1) / 8 for j in range(7)]; hop_top = 22
     pop = [(0, 'opacity:0;transform:scale(.2)'), (seen, 'opacity:0;transform:scale(.2)'), (seen + .03, 'opacity:1;transform:scale(.55)')] + [(seen + .03 + .33 * p, f'opacity:1;transform:scale({.55 + .45 * spring(p, 2.6):.3f})') for p in (.2, .4, .6, .8, 1)] + [(LOOP, 'opacity:1;transform:none')]
     css += keys('pop', LOOP, pop)
@@ -190,7 +200,7 @@ def trail(O, v, card, night):
     for i, (icon, high) in enumerate(STEPS):
         lag = f'style="animation-delay:{trip.delay(i):.3f}s"'; now = trip.local(i) - trip.early; on = '' if now > -.05 else OFF; arc = flight(high, STEPS[(i + 1) % SPOTS][1], hop_top)
         steps = ''.join(f'<g transform="translate({n(GAP * s)} {n(-arc(s) - 7)})"><g class="d{j}" {lag}{"" if now > STAND + FLY * s else OFF}><use href="#dot"/></g></g>' for j, s in enumerate(dots))
-        spots += trip.spot(i, f'<g transform="translate(0 {water})"><ellipse class="rip" {lag} rx="58" ry="10"/><g transform="translate(0 {high}) scale(1 -1)" opacity=".6"><g class="dip" {lag}><g class="pop" {lag}{on}><use href="#{icon}-m"/></g></g></g>'
+        spots += trip.spot(i, f'<g transform="translate(0 {water})"><ellipse class="rip" {lag} rx="58" ry="10"/><g transform="translate(0 {high}) scale(1 -1)"><g class="dip" {lag}><g class="pop" {lag}{on}><use href="#{icon}-m"/></g></g></g>'
                               f'{steps}<g transform="translate(0 {-high})"><g class="dip" {lag}><g class="pop" {lag}{on}><use href="#{icon}"/></g></g></g></g>')
     def path(t):
         i, d = int(t // HOP) % SPOTS, t % HOP
@@ -204,10 +214,10 @@ def trail(O, v, card, night):
              + '.glint{fill:#fff;animation:glint 5.2s ease-in-out infinite}@keyframes glint{0%,14%,100%{transform:scale(0)}7%{transform:none}}')
     glints = ''.join(f'<g transform="translate({n(x)} {n(line - y)})"><path class="glint" style="animation-delay:-{(i * 2.1) % 5.2:.1f}s" d="M-1-10h2v7h2v2h7v2h-7v2h-2v7h-2v-7h-2v-2h-7v-2h7v-2h2z" transform="scale({[0, 1, 0, .7][i % 4]})"/></g>' for i, (x, y, _) in enumerate(tips))
     defs = (down('deep', (0, far, .25), (.35, deep, .5), (1, deep, .86)) + f'<g id="cave">{image(im, "cave", 0, line - high, W, high, 82)}</g><g id="isle">{isle}</g>'
-            + ''.join(f'<g id="{i}{t}">{still(load(O, f"step-{i}{t}"), i + t, BOX, 82)}</g>' for i in sorted({s[0] for s in STEPS}) for t in ('', '-m')) + f'<g id="dot">{still(load(O, "dot"), "dot", DOT, 84)}</g>')
+            + ''.join(f'<g id="{i}{t}">{still(sunken(load(O, f"step-{i}{t}"), "#17406e" if night else "#4fb0c4") if t else load(O, f"step-{i}"), i + t, BOX, 82)}</g>' for i in sorted({s[0] for s in STEPS}) for t in ('', '-m')) + f'<g id="dot">{still(load(O, "dot"), "dot", DOT, 84)}</g>')
     body = (f'<use href="#cave"/><use href="#cave" transform="translate(0 {2 * line}) scale(1 -1)"/><path fill="url(#deep)" d="M0 {line}H{W}V{H}H0z"/>{glints}'
             f'<g transform="translate(0 {n(mid)})"><g class="isles"><g transform="scale(1 -1)" opacity=".5"><use href="#isle"/><use href="#isle" x="1200"/></g><use href="#isle"/><use href="#isle" x="1200"/></g></g>{spots}'
-            f'<g transform="translate({trip.x} {water})">{pup}</g>' + sign(O, v, card, '#0a1d44' if night else '#0f3f5c'))
+            f'<g transform="translate({trip.x + SET} {water})">{pup}</g>' + sign(O, v, card, '#0a1d44' if night else '#0f3f5c'))
     return page(v, style, defs, body)
 
 SCENES = dict(climb=climb, trail=trail)

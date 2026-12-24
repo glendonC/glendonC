@@ -28,14 +28,14 @@ Continue the redesign of my GitHub profile README. Repository `glendonC/glendonC
 - Salidium: it hops along and every step stays behind as a box (command, search, code, bone), with a dotted trail, ripples and reflections.
 
 **A place of its own for each card**
-- Seorak's logo is a mountain, and the name is a real mountain in Korea. Its card is up there: granite spires, a small pavilion, red pines and stone stacks, above a sea of clouds. Height is performance. At night a golden moon with the rabbit from the Korean story stands behind the peaks.
-- Salidium's logo is a stone arch and rocks. Its card is deep inside a mountain: still water, crystals, and a stone gate with a gap at its top and light behind it. The shiba hops toward the light. Going inside is understanding.
-- Nothing is shared between the two except the shiba, the hop and the lettering. Only Seorak has a moon and stars, and only it has clouds.
+- Seorak's logo is a mountain, and the name is a real mountain in Korea. Its card is up there: granite spires, a small pavilion, tall red pines, all above a sea of clouds, with a flag on the summit. Height is performance. At night a golden moon with the rabbit from the Korean story stands behind the peaks.
+- Salidium's logo is a stone arch and rocks. Its card is a dig deep inside a mountain: the skeleton of a dinosaur in the rock layers, grinning right behind the shiba's tail, a lantern, still water, and a stone gate with a gap at its top. At the end of the tunnel behind it stands what the shiba is after, a golden bone. Digging up what happened is understanding.
+- Nothing is shared between the two except the shiba, the hop and the lettering. Only Seorak has a moon, stars and clouds.
 - Red on Seorak's card always means a failed run, so nothing else there is a loud red.
 
 **How it works**
 - `shiba/*.py` are Blender scripts (bpy 4.5.18, Python 3.11) that render every piece as a PNG. `shiba/make.sh` renders everything (about half an hour) and `shiba/cards.py` builds the SVG cards into `assets/`. The top of `make.sh` says how to install it.
-- `dog.py`, `pose.py`, `hop.py`: the shiba. `boxes.py`: what it lands on. `letters.py`: the names. `peaks.py`, `meadow.py`, `moon.py`: Seorak's place. `cave.py`: Salidium's place. `vox.py`, `ground.py`: shared tools.
+- `dog.py`, `pose.py`, `hop.py`: the shiba. `boxes.py`: what it lands on. `letters.py`: the names. `peaks.py`, `meadow.py`, `moon.py`: Seorak's place. `cave.py`, `fossil.py`: Salidium's place. `vox.py`, `ground.py`: shared tools.
 - The far picture behind the shiba stands still. Closer things pass by: Seorak's meadow and cloud bank, Salidium's small islands.
 - GitHub runs no scripts in a README, so everything moves with CSS inside the SVG, and the pictures are embedded as WebP.
 - Every card has four files: day and night, computer and phone. People who turned animations off get a still.
@@ -45,6 +45,7 @@ Continue the redesign of my GitHub profile README. Repository `glendonC/glendonC
 Light and dark, computer and phone width, animations off, Chrome, Firefox and WebKit with GitHub's own header (`default-src 'none'; style-src 'unsafe-inline'; sandbox`), a steady 60 frames a second, valid XML, and GitHub's own rendering of the README on the branch.
 
 **State**
-- Finished and saved on the branch: the README, all eight cards with the approved animation, and both new places at full quality, day and night, computer and phone. The movements in the cards are identical to the approved version (commit `4c904d4`); only the backgrounds changed.
-- Checked: Chrome, Firefox and WebKit with GitHub's header. Still to check: frame rate, page layout, animations off, GitHub's own rendering of the branch, and a run of `make.sh` from a clean copy.
+- The cards in `assets/` are complete and checked, but they still show the version before the dig: a crystal cave without the skeleton.
+- In progress: two fresh viewers looked at that version. Their points are already worked into the scripts in `shiba/`: the dig, softer clouds, light from one side, blocks that sit right under the shiba's paws, solid reflections, a deeper sky behind the words, a moon that doesn't touch its tail. The hop itself is unchanged.
+- Next: run `shiba/make.sh` at full quality, look at every card at twice its size, run the checks above, save to this branch.
 - Waiting for my yes: putting it on `main`. Delete this file first.

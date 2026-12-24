@@ -1,22 +1,76 @@
-"""Salidium: deep inside the mountain, a stone gate with light behind it, and crystals all around still water.
-One picture that stands behind the shiba, from the waterline up, and a strip of small islands that drifts past in front of it.
+"""Salidium: a dig, deep inside the mountain. The skeleton of whoever was here before sticks out of the rock, and behind a stone
+gate waits what the shiba is after. One picture that stands behind the shiba, from the waterline up, and a strip of small islands
+that drifts past in front of it.
 Usage: cave.py out.png scale samples [wide|tall|isles]   Next to a view it writes a .json that says where the tips of its big crystals are."""
 import json
 from ground import *
+from fossil import bones, hollows
 
-# size of the picture; the gate: middle, half width inside, thickness of a leg, height of a leg, height of the point inside, height outside
+# size of the picture; the gate: middle, half width inside, thickness of a leg, height of a leg, height of the point inside, height outside;
+# the skeleton: the back of its skull; the lantern: where it hangs or stands
 VIEWS = {
-  'wide': dict(size=(846, 264), gate=(668, 98, 40, 142, 190, 236),
-               bunches=[(506, 124, 15, 'teal', -6), (452, 78, 11, 'ice', 6), (420, 44, 8, 'gold', -16), (364, 62, 10, 'teal', 4), (318, 94, 13, 'ice', 0), (276, 46, 8, 'gold', -12), (548, 46, 8, 'ice', -26), (822, 126, 15, 'ice', -4), (790, 50, 9, 'gold', -24),
-                        (60, 96, 13, 'ice', 4), (128, 58, 9, 'teal', -8), (6, 60, 8, 'gold', -8), (214, 66, 10, 'teal', 6)],
-               hang=[(366, 266, 66, 9, 'teal'), (322, 262, 42, 7, 'ice'), (406, 268, 38, 6, 'dark'), (274, 268, 34, 6, 'dark'), (828, 262, 74, 9, 'teal'), (792, 268, 42, 7, 'dark'), (520, 270, 34, 6, 'dark')]),
-  'tall': dict(size=(470, 316), gate=(338, 88, 36, 150, 200, 246),
-               bunches=[(196, 112, 14, 'teal', -4), (150, 66, 10, 'ice', 6), (118, 42, 8, 'gold', -14), (452, 96, 12, 'ice', -2), (34, 88, 12, 'ice', 4), (84, 54, 9, 'teal', -6), (2, 54, 8, 'gold', -10), (230, 40, 7, 'ice', -26), (438, 44, 8, 'gold', -26)],
-               hang=[(440, 312, 70, 9, 'teal'), (400, 318, 44, 7, 'dark'), (300, 322, 46, 7, 'ice'), (328, 322, 34, 6, 'dark')]) }
-ISLES = (0, -14, LONG, 96)              # left, bottom, width, height of the strip of islands: where each stands, how wide its rock is, and its crystals
-GROUPS = [(96, 36, 70, 11, 'teal'), (262, 24, 46, 8, 'gold'), (420, 34, 60, 10, 'ice'), (668, 40, 74, 12, 'ice'), (752, 20, 36, 7, 'gold'), (930, 32, 58, 10, 'teal'), (1086, 26, 48, 8, 'ice')]
+  'wide': dict(size=(846, 264), gate=(668, 98, 40, 142, 190, 236), fossil=(286, 108), lantern=(330, 196, True),
+               bunches=[(506, 104, 12, 'teal', -6), (458, 60, 8, 'ice', 6), (548, 38, 6, 'ice', -26), (826, 78, 10, 'teal', -4), (796, 40, 6, 'gold', -24), (28, 36, 6, 'ice', -10)],
+               hang=[(828, 262, 62, 8, 'teal'), (790, 268, 36, 6, 'teal')]),
+  'tall': dict(size=(470, 316), gate=(338, 88, 36, 150, 200, 246), fossil=(108, 116), lantern=(40, 0, False),
+               bunches=[(200, 84, 11, 'teal', -4), (166, 44, 7, 'ice', 6), (458, 66, 9, 'teal', -2), (230, 34, 6, 'ice', -26), (438, 40, 7, 'gold', -26)],
+               hang=[(444, 312, 58, 8, 'teal'), (404, 318, 36, 6, 'teal')]) }
+CELL, FLAT = 3.1, -34                    # size of the blocks of the skeleton, and how far back the wall is where it lies
+ISLES = (0, -14, LONG, 96)              # left, bottom, width, height of the strip of islands: where each stands, how wide its rock is, and what is on it
+GROUPS = [(96, 34, 'teal', 62, 11), (330, 30, 'shovel'), (560, 32, 'ice', 54, 9), (800, 30, 'egg'), (1010, 34, 'bones')]
 
-DAY = dict(rock=('#1f9ec0', '#12789c', '#45c2d2', '#98f0ee'), haze='#a4f0ee', lamp='#fff0cc', power=1.7e6, sky=.65, sun=1.1)
+DAY = dict(haze='#a4f0ee', lamp='#fff0cc', power=1.2e6, sky=.65, sun=1.1)
+
+# the rock lies in layers: (up to this far above the spine, two shades)
+LAYERS = ([(-74, '#24609a', '#1b4d82'), (-66, '#5fa0d2', '#4c8cc0'), (40, '#1b4479', '#153764'), (46, '#4f92c6', '#407fb2'), (92, '#205690', '#184578'), (99, '#4182b8', '#336ea4'), (999, '#1a4076', '#13315f')] if NIGHT else
+          [(-74, '#1f93ac', '#177d96'), (-66, '#8fdcd2', '#74cbc6'), (40, '#14708f', '#0f6080'), (46, '#7cd2cd', '#61c0c0'), (92, '#1b8cab', '#147a99'), (99, '#6ac8ca', '#52b5bd'), (999, '#137291', '#0e6180')])
+
+def fossil(view):
+    """Somebody who was here before. The bones stick out of the wall a little, and the eyes and the mouth are dark."""
+    b, rng = Blocks(), np.random.default_rng(4); old, worn, dark = ('#f2e3c4', '#cdbb9a', '#0a1c38') if NIGHT else ('#fff2d4', '#ecd6aa', '#0b4358')
+    for x, z in hollows(): b.fill((x, x), (3, 6), (z, z), dark)
+    for (x, z), t in bones().items(): b.fill((x, x), (-1 if t > .95 else 0, 6), (z, z), worn if t < .95 or rng.random() < .1 else old)
+    x, z = view['fossil']; o = solid('fossil', b, paint_material('fossil', .8, .3, emit=.05), (0, 0, 0), CELL, grain=.05); o.location = (x, FLAT - 9, z)
+
+def lantern(at):
+    """The light somebody left on for the dig. It hangs on a cord, or stands on a wooden box."""
+    x, z, hangs = at; b, y = Blocks(), FLAT - 34; iron, wood = ('#33405c', '#28344e'), ('#b9794a', '#94592f')
+    b.fill((-3, 3), (-3, 3), (0, 0), iron); b.fill((-3, 3), (-3, 3), (7, 7), iron); b.fill((-2, 2), (-2, 2), (8, 8), iron); b.fill((0, 0), (0, 0), (9, 90 if hangs else 11), iron)
+    for i in (-3, 3):
+        for j in (-3, 3): b.fill((i, i), (j, j), (1, 6), iron)
+    if not hangs:
+        z = 26; b.fill((-6, 6), (-5, 5), (-10, -1), wood)
+        for k in (-10, -7, -4, -1): b.fill((-6, 6), (-5, -5), (k, k), ('#8a522b', '#8a522b'))
+    lit = solid('flame', Blocks().fill((-2, 2), (-2, 2), (1, 6), '#ffd27a'), paint_material('flame', .9, 0, emit=3.2 if NIGHT else 1.6), (.5, .5, 0), 2.4); o = solid('lantern', b, paint_material('lantern', .6, .2), (.5, .5, 0), 2.4)
+    for p in (lit, o): p.location = (x, y, z); p.rotation_euler[2] = math.radians(24)
+    lamp((x, y - 18, z + 6), '#ffd9b8', 9e4 if NIGHT else 7e4, 8); bones_only = bpy.data.collections.new('bones'); bones_only.objects.link(bpy.data.objects['fossil'])
+    warm = lamp((x - 40, y - 60, z - 10), '#ffc27a', 7e5 if NIGHT else 1.2e5, 20); warm.light_linking.receiver_collection = bones_only          # so the bones stand out from the rock
+
+BONE = '''
+.........##..
+.........###.
+........#####
+.......######
+......####.#.
+.....####....
+....####.....
+...####......
+.#.###.......
+######.......
+#####........
+.###.........
+..##.........'''.strip('\n').split('\n')
+
+def treasure(gx, far=402):
+    """What every dog is after, on a pedestal at the end of the tunnel."""
+    b = Blocks(); stone, gold, rim = ('#e9dcc0', '#cdbd9c'), ('#ffb52b', '#d9820f'), ('#ffd766', '#eda12a'); dark = ('#e38f14', '#c06f08'); shadow = {(i, r) for r in range(13) for i in range(13) if BONE[r][i] == '#' and (r == 12 or BONE[r + 1][i] != '#')}
+    for r, z in ((8, 0), (8, 1), (6, 2), (6, 3), (5, 4)): b.fill((-r, r), (-4, 4), (z, z), stone)
+    o = solid('pedestal', b, hazy('pedestal', '#ffd9a0' if NIGHT else '#fdf0cd', 60, 900, .5), (.5, .5, 0), 3); p = Blocks()
+    for r, row in enumerate(BONE):
+        for i, c in enumerate(row):
+            if c == '#': p.fill((i - 6, i - 6), (-1, 1), (12 - r, 12 - r), (rim if r == 0 or BONE[r - 1][i] != '#' else gold) if (i, r) not in shadow else dark)
+    q = solid('bone', p, paint_material('bone', .35, .25, emit=.55 if NIGHT else .3), (.5, .5, 0), 3.3)
+    for m, z in ((o, -2), (q, 20)): m.location = (gx - .1 * far, far, z); m.rotation_euler[2] = math.radians(24)
 
 def crystal_paint(name, glow):
     m = paint_material(name, .2, 0, emit=glow); p = m.node_tree.nodes['Principled BSDF']; p.inputs['Specular IOR Level'].default_value = .6; p.inputs['Coat Weight'].default_value = .4; p.inputs['Coat Roughness'].default_value = .1; return m
@@ -58,22 +112,25 @@ def gate(at, k, far, colors, haze, turn=24):
             for y in range(deep): b.set(i, y, z, rim if lit and y < 2 else c if joint or tone > .93 else a)
     o = solid('gate', b, hazy('gate', haze, 60, 480, .92), (0, 0, 0), v, grain=.05); o.rotation_euler[2] = t; o.location = (x - .1 * far, far, 0); return o
 
-def rock(view, colors, haze, turn=24):
+def rock(view, haze, light, turn=24):
     """The cave around the gate, in big cubes and small ones. It comes toward us at the sides and at the top."""
-    (wide, high), (gx, inside, leg, foot, point, outside) = view['size'], view['gate']; v = 4.4; q = v / math.sqrt(2); i0, j0, X, Y = lattice(-40, wide + 40, -90, 190, v); n = int((high + 60) / v); t = math.radians(turn)
+    (wide, high), (gx, inside, leg, foot, point, outside), (fx, fz) = view['size'], view['gate'], view['fossil']; v = 4.4; q = v / math.sqrt(2); i0, j0, X, Y = lattice(-40, wide + 40, -90, 190, v); n = int((high + 60) / v); t = math.radians(turn)
     def lump(m, seed):                              # one size of cubes: is each one solid, and which shade does it have
         I, J, K = (np.arange(c) + o for c, o in ((X.shape[0], i0), (X.shape[1], j0), (n, 0))); ci, cj, ck = I // m, J // m, K // m; ui, uj, uk = (np.arange(c.min(), c.max() + 1) for c in (ci, cj, ck)); rng = np.random.default_rng(seed)
         x = ((ui[:, None] - uj[None, :]) * m * q)[..., None]; y = ((ui[:, None] + uj[None, :] + 1) * m * q)[..., None]; z = ((uk + .5) * m * v)[None, None, :]; shape = (len(ui), len(uj), len(uk)); shade = rng.random(shape)
         far = np.clip((np.abs(x - gx) - inside - leg) / 260, 0, 1); up = np.clip((z - outside * .72) / (high - outside * .72 + 30), 0, 1)
-        wall = 96 - 128 * far ** .75 - 100 * up ** 1.4 + 74 * (noise(x, z, 130, 41, 110) - .5) + 30 * (rng.random(shape) - .5) - 44 * np.clip((30 - z) / 30, 0, 1); pick = np.ix_(ci - ui[0], cj - uj[0], ck - uk[0]); return np.broadcast_to(y > wall, shape)[pick], shade[pick], pick, shape
+        wall = 96 - 128 * far ** .75 - 100 * up ** 1.4 + 74 * (noise(x, z, 130, 41, 110) - .5) + 24 * (rng.random(shape) - .5) - 44 * np.clip((30 - z) / 30, 0, 1)
+        off = np.maximum(np.maximum(x - fx - 106, 0) / 26, np.maximum(np.abs(z - fz + 8) - 42, 0) / 20); calm = np.clip(1.4 - off, 0, 1); wall = wall * (1 - calm) + (FLAT + 7 * (rng.random(shape) - .5)) * calm; pick = np.ix_(ci - ui[0], cj - uj[0], ck - uk[0]); return np.broadcast_to(y > wall, shape)[pick], shade[pick], pick, shape
     big, tone, pick, shape = lump(6, 3); small, tone2, *_ = lump(3, 4); split = (np.random.default_rng(5).random(shape) < .5)[pick]; occ = np.where(split, small, big); tone = np.where(split, tone2, tone); Z = ((np.arange(n) + .5) * v)[None, None, :]
     # the opening. For every block: where does our line of sight through it cross the front of the gate? That way no light leaks past the gate's edges.
     deep = (-(X - gx) * math.sin(t) + Y * math.cos(t))[..., None]; aside = (np.abs(X - gx) / math.cos(t))[..., None]; h = Z + math.tan(math.radians(PITCH)) * (Y - (X - gx) * math.tan(t))[..., None]
     arch = np.where(h < foot, 1, np.clip(1 - np.clip((h - foot) / (outside - foot), 0, 1) ** 1.35, 0, 1))
     occ &= ~((deep > -4) & ((aside < (inside + leg * .5) * arch) | (aside < 8)) & (h < outside * .985)); occ &= ~((deep <= -4) & (aside < (inside + leg + 4) * arch) & (h < outside + 2))
-    occ &= ((X > -36) & (X < wide + 36))[..., None]; a, b, c, light = (lin(h) for h in colors)
+    occ &= ((X > -36) & (X < wide + 36))[..., None]
     def paint(i, j, k, top):
-        px, pz = X[i, j], (k + .5) * v; f = tone[i, j, k][:, None]; g = noise(px, pz, 120, 45, 60)[:, None]; col = (a * f + b * (1 - f)) * (.94 + .12 * noise(px, pz, 7, 47, 6)[:, None]) + c * .3 * np.clip(g - .4, 0, 1); return col * .55 + light * .45 if top else col
+        px, pz = X[i, j], (k + .5) * v; f = tone[i, j, k][:, None]; up = pz - fz + 22 * (noise(px, pz * 0, 240, 44) - .5) + 8 * (noise(px, pz * 0, 60, 46) - .5); col = np.zeros((len(px), 3)); low = -999
+        for to, p, q_ in LAYERS: here = (up >= low) & (up < to); col[here] = (lin(p) * f + lin(q_) * (1 - f))[here]; low = to
+        col = col * (.94 + .12 * noise(px, pz, 7, 47, 6)[:, None]); return col * .62 + lin(light) * .38 if top else col
     shell('rock', occ, paint, i0, j0, hazy('rock', haze, 60, 420, .5, .2, 26), v)
 
 def lamp(at, light, power, size=40):
@@ -90,35 +147,72 @@ def backdrop(at, core, edge, power, size):
     L(mix.outputs[2], e.inputs[0]); e.inputs[1].default_value = power; L(e.outputs[0], t.nodes['Material Output'].inputs[0]); x, y, z = at; me = bpy.data.meshes.new('light'); me.from_pydata([(x - 700, y, -300), (x + 700, y, -300), (x + 700, y, 700), (x - 700, y, 700)], [], [(0, 1, 2, 3)]); me.materials.append(m); bpy.context.scene.collection.objects.link(bpy.data.objects.new('light', me))
 
 def build(view):
-    gx, inside = view['gate'][:2]; N = NIGHT; mist = '#3f9fc8' if N else '#fdf0cd'; t = math.radians(24)
-    stone = [('#5f86ae', '#48698f', '#bfeeff'), ('#5f9cbd', '#4d88aa', '#d3f7ff'), ('#6fb4cf', '#5da3c0', '#e6fdff')] if N else [('#8fb0b6', '#7197a0', '#fff0c2'), ('#a3bfb9', '#88aaa6', '#fff4d2'), ('#c4cdb8', '#aebcaa', '#fffbe8')]
-    for k, far, colors in ((1, 0, stone[0]), (.63, 170, stone[1]), (.4, 320, stone[2]), (.25, 440, stone[2])): gate(view['gate'], k, far, colors, mist)
-    rock(view, ('#1c4470', '#122f55', '#27608c', '#3a7ea6') if N else DAY['rock'], '#174a78' if N else DAY['haze']); rng = np.random.default_rng(12); cold, warm = [], []
+    gx, inside = view['gate'][:2]; N = NIGHT; mist = '#ffd9a0' if N else '#fdf0cd'
+    stone = [('#5d7ba6', '#475f88', '#ffe3a6'), ('#8d93a8', '#767c95', '#ffe9b8'), ('#c4ae93', '#ab967e', '#fff0cc')] if N else [('#6f979f', '#55808b', '#ffedb8'), ('#8fb0ac', '#769a98', '#fff1c8'), ('#b9c6b0', '#a3b4a0', '#fff8e0')]
+    for k, far, colors in ((1, 0, stone[0]), (.63, 170, stone[1]), (.42, 310, stone[2])): gate(view['gate'], k, far, colors, mist)
+    treasure(gx); rock(view, '#174a78' if N else DAY['haze'], '#3a7ea6' if N else '#98f0ee'); fossil(view); lantern(view['lantern']); rng = np.random.default_rng(12); cold, warm = [], []
     for x, big, count, tint, y in view['bunches']: (warm if tint == 'gold' else cold).extend(bunch(rng, x, y - 20, -4, big, count, tint))
-    for x in range(-10, view['size'][0] + 20, 17):
-        if abs(x - gx) > view['gate'][1] * .95: cold.extend(bunch(rng, x + rng.uniform(-7, 7), rng.uniform(-46, -24), -4, rng.uniform(9, 24), 3, ['ice', 'teal', 'teal'][rng.integers(0, 3)]))
+    for x in range(-10, view['size'][0] + 20, 48):
+        if abs(x - gx) > view['gate'][1] * .95: cold.extend(bunch(rng, x + rng.uniform(-14, 14), rng.uniform(-46, -24), -4, rng.uniform(8, 18), 3, ['ice', 'teal', 'teal'][rng.integers(0, 3)]))
     for x, z, big, count, tint in view['hang']: cold.extend(bunch(rng, x, -40, z, big, count, tint, True, .7))
-    rods('cold', cold, crystal_paint('cold', 1.1 if N else .25)); rods('warm', warm, crystal_paint('warm', 1.9 if N else .35))
-    backdrop((gx - 50, 900, -46), '#f2ffff' if N else '#ffffff', mist, 1.0, 170); glow(gx, '#8fdcff' if N else '#fff0c8', 1.1e6 if N else 6e5); lamp((gx + 26, -190, 70), '#6fd0ff' if N else DAY['lamp'], 1.6e6 if N else DAY['power'], 60)
-    floor = Blocks().fill((-70, 70), (0, 62), (0, 0), '#4fb2d0' if N else '#dff3ee'); o = solid('floor', floor, hazy('floor', mist, 0, 230, 1.0), (0, 0, 0), 5); o.location = (gx, -4, -3)
+    rods('cold', cold, crystal_paint('cold', .5 if N else .2)); rods('warm', warm, crystal_paint('warm', 1.2 if N else .32))
+    backdrop((gx - 50, 900, -46), '#fffdf6' if N else '#ffffff', mist, 1.0, 230 if N else 170); glow(gx, '#ffd392' if N else '#fff0c8', 1.1e6 if N else 6e5); lamp((gx + 26, -190, 70), '#9fc8ff' if N else DAY['lamp'], 1.0e6 if N else DAY['power'], 60)
+    floor = Blocks().fill((-70, 70), (0, 97), (0, 0), '#d9b98c' if N else '#dff3ee'); o = solid('floor', floor, hazy('floor', mist, 0, 460, 1.0), (0, 0, 0), 5); o.location = (gx, -4, -3)
+
+def prop(name, b, at, size=2.6, turn=24, lean=0):
+    o = solid(name, b, paint_material(name, .8, .2, emit=.12), (.5, .5, 0), size); o.location = at; o.rotation_euler = (0, math.radians(lean), math.radians(turn))
+
+def shovel(x):
+    """A shovel stuck in the rock, and a bucket."""
+    wood, steel, tin = ('#c98a55', '#a46a3a'), ('#c3d0dc', '#93a5b8'), ('#ff9a3c', '#dd7a22'); b = Blocks().fill((0, 0), (0, 0), (2, 17), wood).fill((-2, 2), (0, 0), (18, 18), wood).fill((-2, 2), (0, 0), (21, 21), wood)
+    for i in (-2, 2): b.fill((i, i), (0, 0), (19, 20), wood)
+    b.fill((-2, 2), (0, 0), (-4, 3), steel); prop('shovel', b, (x - 12, -6, 12), 2.5, 24, 12); b = Blocks()
+    for z in range(7):
+        for i in range(-4, 5):
+            for j in range(-4, 5):
+                r = 3 + z * .16
+                if math.hypot(i, j) <= r + .3 and (z == 0 or math.hypot(i, j) > r - .9): b.set(i, j, z, ('#fff1d8', '#e2cfae') if z == 5 else tin)
+    prop('bucket', b, (x + 14, -14, 11), 2.6)
+
+def egg(x):
+    """Whose is this?"""
+    b, rng = Blocks(), np.random.default_rng(3); shell_, spot = ('#fff4dd', '#e6d3b0'), ('#57c4b6', '#38a295'); dots = [(a, h, r) for a, h, r in ((-2.5, .3, 1.9), (-1.5, .62, 2.2), (-.6, .28, 2.3), (-.9, .84, 1.6), (.2, .6, 1.7), (-3.2, .7, 1.8), (-1.6, .12, 1.4))]
+    for z in range(13):
+        for i in range(-6, 7):
+            for j in range(-6, 7):
+                h = (z + .5) / 13; r = 4.9 * math.sqrt(max(0, 1 - ((h - .42) / (.58 if h > .42 else .5)) ** 2)) + .25
+                if math.hypot(i, j) <= r: b.set(i, j, z, spot if any(math.dist((i, j, z), (4.6 * math.sin(math.pi * d) * math.cos(a), 4.6 * math.sin(math.pi * d) * math.sin(a), d * 13)) < q for a, d, q in dots) else shell_)
+    prop('egg', b, (x, -8, 9), 2.7, 24, -7)
+
+def loose(x):
+    """A few more bones."""
+    old = ('#fff2d4', '#ecd6aa')
+    def one(long): b = Blocks().fill((-long, long), (0, 1), (0, 1), old); [b.fill((e, e + 1), (0, 1), (z, z + 1), old) for e in (-long - 1, long) for z in (-1, 1)]; return b
+    prop('bone1', one(5), (x - 8, -12, 15), 2.6, 24, 0); prop('bone2', one(4), (x + 10, -16, 22), 2.6, 10, -58); prop('bone3', one(4), (x - 14, -4, 24), 2.6, 40, 50)
+
+PROPS = dict(shovel=shovel, egg=egg, bones=loose)
 
 def isles():
     """Small rocks in the water with crystals on them. They pass between the shiba and the gate."""
-    rng = np.random.default_rng(8); cold, warm, v = [], [], 4.4; q = v / math.sqrt(2); i0, j0, X, Y = lattice(0, LONG, -50, 50, v); occ = np.zeros(X.shape + (14,), bool); shade = np.zeros(occ.shape)
-    for x, r, big, count, tint in GROUPS:
+    rng = np.random.default_rng(8); cold, v = [], 4.4; q = v / math.sqrt(2); i0, j0, X, Y = lattice(0, LONG, -50, 50, v); occ = np.zeros(X.shape + (14,), bool); shade = np.zeros(occ.shape)
+    for x, r, what, *more in GROUPS:
         for m in range(round(r / 2.6)):                # a heap of cubes, the biggest in the middle
             t = 0 if m == 0 else rng.uniform(-1, 1); cx, cy, side = x + t * r, rng.uniform(-9, 12), int(rng.integers(2, 5)); high = max(1, round((1 - abs(t)) * r / 7 + rng.uniform(0, 1.6))); i, j = round((cx + cy) / q / 2) - i0, round((cy - cx) / q / 2) - j0
             occ[i - side // 2:i - side // 2 + side, j - side // 2:j - side // 2 + side, :high] = True; shade[i - side // 2:i - side // 2 + side, j - side // 2:j - side // 2 + side, :high] = rng.random()
-        (warm if tint == 'gold' else cold).extend(bunch(rng, x, -2, 6, big, count, tint)); cold.extend(bunch(rng, x + r * .8, -10, 0, big * .34, 4, 'teal')); cold.extend(bunch(rng, x - r * .85, -8, 0, big * .3, 4, 'ice'))
-    a, b, light = (lin(h) for h in (('#3a78b0', '#2a5d92', '#6fbfe0') if NIGHT else ('#5cc0d2', '#3fa3bd', '#c2f6f0')))
+        if more: cold.extend(bunch(rng, x, -2, 6, *more, what)); cold.extend(bunch(rng, x - r * .85, -8, 0, more[0] * .3, 4, 'ice'))
+        else: PROPS[what](x)
+        cold.extend(bunch(rng, x + r * .8, -10, 0, 20, 4, 'teal'))
+    a, b, light = (lin(h) for h in (('#4a80b4', '#38699c', '#7fc0e0') if NIGHT else ('#5cc0d2', '#3fa3bd', '#c2f6f0')))
     def paint(i, j, k, top): f = shade[i, j, k][:, None]; col = a * f + b * (1 - f); return col * .5 + light * .5 if top else col
-    shell('isle', occ, paint, i0, j0, hazy('isle', '#174a78' if NIGHT else DAY['haze'], 60, 420, .5, .25, 16), v); rods('cold', cold, crystal_paint('cold', 1.1 if NIGHT else .3)); rods('warm', warm, crystal_paint('warm', 1.9 if NIGHT else .4))
+    shell('isle', occ, paint, i0, j0, hazy('isle', '#174a78' if NIGHT else DAY['haze'], 60, 420, .5, .25, 16), v); rods('cold', cold, crystal_paint('cold', .6 if NIGHT else .25))
 
 if __name__ == '__main__':
     t0 = time.time(); path, q, spp = sys.argv[1], float(sys.argv[2]), int(sys.argv[3]); what = sys.argv[4] if len(sys.argv) > 4 else 'wide'; reset()
-    if NIGHT: world([(0, '#2a5a94'), (.5, '#1a3f78'), (1, '#122c5c')], .7)
+    if NIGHT: world([(0, '#4a86cc'), (.5, '#2f62aa'), (1, '#24508f')], 1.0)
     else: world([(0, '#d6fbf8'), (.4, '#9fe2ee'), (1, '#62b6da')], DAY['sky']); sun((-.5, -.7, .75), '#f4fdff', DAY['sun'] if what != 'isles' else 1.5, 14)
-    if what == 'isles': isles(); window = ISLES
+    if what == 'isles':
+        isles(); window = ISLES
+        if NIGHT: sun((.7, -.5, .5), '#ffdcae', 1.5, 10)
     else:
         view = VIEWS[what]; build(view); window = (0, 0, *view['size']); c, s_ = math.cos(math.radians(PITCH)), math.sin(math.radians(PITCH))
         open(path.replace('.png', '.json'), 'w').write(json.dumps([[x, round((big * .93 - 4) * c + (y - 20) * s_, 1), big] for x, big, _, _, y in view['bunches'] if big > 60]))

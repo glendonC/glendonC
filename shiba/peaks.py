@@ -5,13 +5,13 @@ S = 2.9                                  # size of a block, the same as the shib
 
 # rocks: middle, how far back, height, half width, shape (small = flat top with steep sides, 1 = pointed)
 VIEWS = {
-  'wide': dict(size=(846, 330), pavilion=(176, 70), rocks=[
-     (742, 170, 262, 64, .8), (648, 215, 208, 50, .85), (806, 130, 176, 40, .75), (700, 110, 142, 30, .7), (598, 160, 118, 27, .75), (842, 190, 216, 42, .8), (772, 84, 104, 26, .65), (670, 70, 72, 20, .6),
+  'wide': dict(size=(846, 330), pavilion=(176, 70), summit=(742, 170), rocks=[
+     (742, 170, 246, 62, .74), (648, 215, 208, 50, .85), (806, 130, 176, 40, .75), (700, 110, 142, 30, .7), (598, 160, 118, 27, .75), (842, 190, 216, 42, .8), (772, 84, 104, 26, .65), (670, 70, 72, 20, .6),
      (468, 330, 96, 38, .9), (418, 300, 66, 24, .8), (520, 340, 120, 40, .9), (560, 260, 88, 24, .75),
      (36, 330, 112, 52, .9), (110, 360, 82, 44, .95), (240, 350, 74, 40, .9), (310, 370, 70, 46, .9), (366, 330, 58, 26, .8),
      (176, 70, 112, 34, .28), (134, 96, 74, 22, .5), (222, 110, 58, 18, .6), (24, 120, 60, 26, .6)]),
-  'tall': dict(size=(470, 400), pavilion=(96, 80), rocks=[
-     (404, 190, 326, 74, .8), (318, 236, 226, 48, .85), (462, 150, 236, 44, .75), (360, 124, 162, 32, .7), (284, 200, 128, 28, .75), (436, 100, 128, 28, .65), (336, 84, 82, 20, .6), (248, 262, 84, 24, .8),
+  'tall': dict(size=(470, 400), pavilion=(96, 80), summit=(404, 190), rocks=[
+     (404, 190, 306, 72, .74), (318, 236, 226, 48, .85), (462, 150, 236, 44, .75), (360, 124, 162, 32, .7), (284, 200, 128, 28, .75), (436, 100, 128, 28, .65), (336, 84, 82, 20, .6), (248, 262, 84, 24, .8),
      (204, 340, 118, 42, .9), (156, 362, 84, 38, .9), (56, 344, 148, 50, .9), (6, 350, 104, 40, .9), (112, 372, 66, 34, .9),
      (96, 80, 146, 36, .28), (54, 106, 96, 24, .5), (142, 120, 74, 20, .6), (8, 124, 80, 26, .6)]) }
 
@@ -45,7 +45,7 @@ def build(view):
     for i, j in spots:
         key = (int(X[i, j] // 9), int(Y[i, j] // 9)); share = H[i, j] / max(own[i, j], 1)
         if key in taken or n > 240 or rng.random() > (.75 if share < .55 else .4 if share < .85 else .22): continue
-        if abs(X[i, j] - view['pavilion'][0]) < 24 and abs(Y[i, j] - view['pavilion'][1]) < 26: continue
+        if any(abs(X[i, j] - x) < 36 and abs(Y[i, j] - y) < 40 for x, y in (view['pavilion'], view['summit'])): continue
         taken.add(key); n += 1; lt, ls = leaf[rng.integers(0, 2)]
         for lvl, r in enumerate([2, 1, 2, 1, 1, 0] if rng.random() < .5 else [1, 1, 1, 0]):
             kk = K[i, j] + 1 + lvl
@@ -55,31 +55,36 @@ def build(view):
                     if abs(a) + abs(b) <= r + (r > 1) and 0 < i + a < occ.shape[0] and 0 < j + b < occ.shape[1]: occ[i + a, j + b, kk] = True; top[i + a, j + b, kk] = lt; side[i + a, j + b, kk] = ls
         if K[i, j] < occ.shape[2]: occ[i, j, K[i, j]] = True; side[i, j, K[i, j]] = lin('#7a5a44')
     terrain('rocks', occ, top, side, i0, j0, hazy('rocks', '#2f5f96' if NIGHT else '#d5ebfb', 120, 460, .8, .75, 46), S)
-    put_pavilion(view['pavilion'], X, Y, H)
+    put_pavilion(view['pavilion'], X, Y, H); put_flag(view['summit'], X, Y, H)
 
-def puffs(name, X, Y, i0, j0, v, items, base, haze, keep):
-    """Round puffs of cloud: (x, y, z, radius) for each one."""
-    C, q = np.full(X.shape, float(base)), v / math.sqrt(2)
+def puffs(name, X, Y, i0, j0, v, items, base, keep):
+    """Round puffs of cloud: (x, y, z, radius) for each one. Every puff is shaded as one soft ball, not cube by cube."""
+    C, q, own = np.full(X.shape, float(base)), v / math.sqrt(2), np.zeros(X.shape + (4,)); own[..., 0], own[..., 1], own[..., 2], own[..., 3] = X, Y, -30, 30
     for cx, cy, cz, r in items:                       # only touch the columns under this puff
         si = slice(max(0, int((cx + cy - 2 * r) / q / 2) - i0 - 1), max(0, int((cx + cy + 2 * r) / q / 2) - i0 + 2)); sj = slice(max(0, int((cy - cx - 2 * r) / q / 2) - j0 - 1), max(0, int((cy - cx + 2 * r) / q / 2) - j0 + 2))
-        d = r * r - ((X[si, sj] - cx) / 1.12) ** 2 - (Y[si, sj] - cy) ** 2; C[si, sj] = np.maximum(C[si, sj], np.where(d > 0, cz + .92 * np.sqrt(np.maximum(d, 0)), 0))
-    C[~keep] = 0; K = np.maximum(0, np.round(C / v)).astype(int); occ = np.arange(K.max() + 2)[None, None, :] < K[..., None]; white = lin('#f3f7fc')
-    shell(name, occ, lambda i, j, k, up: np.broadcast_to(white, (len(i), 3)), i0, j0, hazy(name, *haze), v)
+        d = r * r - ((X[si, sj] - cx) / 1.12) ** 2 - (Y[si, sj] - cy) ** 2; top = np.where(d > 0, cz + .92 * np.sqrt(np.maximum(d, 0)), 0); mine = top > C[si, sj]; C[si, sj][mine] = top[mine]; own[si, sj][mine] = (cx, cy, cz, r)
+    C[~keep] = 0; K = np.maximum(0, np.round(C / v)).astype(int); occ = np.arange(K.max() + 2)[None, None, :] < K[..., None]
+    lit, shade, haze = (lin(h) for h in (('#8db2e6', '#24477f', '#3a6da6') if NIGHT else ('#ffffff', '#8fb9ea', '#fdf3e2'))); toward = np.array((.42, -.38, .82))
+    def paint(i, j, k, up):
+        x, y, z = X[i, j], Y[i, j], (k + .5) * v; cx, cy, cz, r = own[i, j].T; ball = np.stack([(x - cx) / 1.12, y - cy, (z - cz) / .92], -1); ball /= np.linalg.norm(ball, axis=1, keepdims=True) + 1e-6
+        t = np.clip((ball @ toward + .25) / 1.15, 0, 1); t = (t * t * (3 - 2 * t))[:, None]; far = (.92 * np.clip((y - 200) / 400, 0, 1))[:, None]; col = shade * (1 - t) + lit * t; return (col * (1 - far) + haze * far) * (1.02 if up else .97)
+    m = paint_material(name, 1, 0, emit=.8); m.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = 0; dim = m.node_tree.nodes.new('ShaderNodeMixRGB'); dim.blend_type = 'MULTIPLY'; dim.inputs[0].default_value = 1; dim.inputs[2].default_value = (.16, .16, .16, 1)
+    t = m.node_tree; t.links.new(next(a for a in t.nodes if a.type == 'ATTRIBUTE').outputs['Color'], dim.inputs[1]); t.links.new(dim.outputs[0], t.nodes['Principled BSDF'].inputs['Base Color']); shell(name, occ, paint, i0, j0, m, v)
 
 def heap(rng, hx, hy, big):
-    return [(hx + t * 74 * big, hy + rng.uniform(-13, 13), big * rng.uniform(4, 30) * max(0, 1 - abs(t)) - 4, big * rng.uniform(9, 19)) for t in rng.normal(0, .42, 26)]
+    return [(hx + t * 84 * big, hy + rng.uniform(-13, 13), big * rng.uniform(4, 28) * max(0, 1 - abs(t)) - 4, big * rng.uniform(13, 26)) for t in rng.normal(0, .42, 15)]
 
 def sea(wide, seed=2):
     """A sea of clouds. Everything below the peaks is under it."""
     v, far = 2.7, 600; i0, j0, X, Y = lattice(-60, wide + 60, -70, far, v); rng = np.random.default_rng(seed)
-    items = [(rng.uniform(-60, wide + 60), rng.uniform(-60, far), rng.uniform(-9, 0), rng.uniform(11, 24)) for _ in range(1100)] + [p for _ in range(46) for p in heap(rng, rng.uniform(-60, wide + 60), rng.uniform(-40, far), rng.uniform(.7, 1.3))]
-    puffs('sea', X, Y, i0, j0, v, items, 3, ('#3a6da6' if NIGHT else '#fdf3e2', 200, 600, .92, 0, 1), (np.abs(X - wide / 2) < wide / 2 + 56) & (Y > -66) & (Y < far - 8))
+    items = [(rng.uniform(-60, wide + 60), rng.uniform(-60, far), rng.uniform(-14, -4), rng.uniform(17, 32)) for _ in range(620)] + [p for _ in range(38) for p in heap(rng, rng.uniform(-60, wide + 60), rng.uniform(-40, far), rng.uniform(.7, 1.3))]
+    puffs('sea', X, Y, i0, j0, v, items, 3, (np.abs(X - wide / 2) < wide / 2 + 56) & (Y > -66) & (Y < far - 8))
 
 BANK = (0, -14, LONG, 74)
 def bank(seed=9):
     """One long cloud that repeats, to drift past in front of the mountain."""
-    v = 2.7; i0, j0, X, Y = lattice(-120, LONG + 120, -40, 50, v); rng = np.random.default_rng(seed); items = [(rng.uniform(0, LONG), rng.uniform(-22, 34), rng.uniform(-10, -2), rng.uniform(10, 20)) for _ in range(230)] + [p for _ in range(13) for p in heap(rng, rng.uniform(0, LONG), rng.uniform(-6, 24), rng.uniform(.6, 1.15))]
-    items += [(x + far, *rest) for x, *rest in items for far in (LONG, -LONG) if -110 < x + far < LONG + 110]; puffs('bank', X, Y, i0, j0, v, items, 0, ('#3a6da6' if NIGHT else '#fdf3e2', 200, 600, .9, 0, 1), (np.abs(X - LONG / 2) < LONG / 2 + 100) & (Y > -36) & (Y < 46))
+    v = 2.7; i0, j0, X, Y = lattice(-120, LONG + 120, -40, 50, v); rng = np.random.default_rng(seed); items = [(rng.uniform(0, LONG), rng.uniform(-22, 34), rng.uniform(-14, -5), rng.uniform(15, 26)) for _ in range(130)] + [p for _ in range(13) for p in heap(rng, rng.uniform(0, LONG), rng.uniform(-6, 24), rng.uniform(.6, 1.15))]
+    items += [(x + far, *rest) for x, *rest in items for far in (LONG, -LONG) if -110 < x + far < LONG + 110]; puffs('bank', X, Y, i0, j0, v, items, 0, (np.abs(X - LONG / 2) < LONG / 2 + 100) & (Y > -36) & (Y < 46))
 
 def put_pavilion(at, X, Y, H, size=2.3):
     """A small Korean pavilion with a curved roof."""
@@ -100,10 +105,17 @@ def put_pavilion(at, X, Y, H, size=2.3):
         w = solid('window', Blocks().fill((-3, 3), (-3, 3), (3, 8), '#ffc65c'), paint_material('window', .9, 0, emit=2.2), (.5, .5, 0), size); w.location, w.rotation_euler = o.location, o.rotation_euler
         for a, b_ in ((0, -1), (-1, 0), (1, 0)): d = bpy.data.lights.new('lamp', 'POINT'); d.energy = 5e4; d.color = lin('#ffb24a'); d.shadow_soft_size = 3; p = bpy.data.objects.new('lamp', d); p.location = o.location + Vector((a * 13, b_ * 13, 11)); bpy.context.scene.collection.objects.link(p)
 
+def put_flag(at, X, Y, H, size=2.6):
+    """Somebody made it to the top."""
+    b = Blocks().fill((0, 0), (0, 0), (0, 13), '#fff6e4'); b.set(0, 0, 14, '#ffc83a')
+    for x in range(1, 9):
+        for z in range(13 - round((9 - x) * .62), 14): b.set(x, 0, z - (1 if 3 <= x <= 5 else 0), ('#ff9a2e', '#e9791a') if x % 9 != 8 else '#ffb95c')
+    near = np.hypot(X - at[0], Y - at[1]) < 12; o = solid('flag', b, paint_material('flag', .8, 0, emit=.35 if NIGHT else .15), (.5, .5, 0), size, grain=.02); o.location = (at[0], at[1] - 6, float(H[near].max()) - 3); o.rotation_euler[2] = math.radians(24)
+
 if __name__ == '__main__':
     t0 = time.time(); path, q, spp = sys.argv[1], float(sys.argv[2]), int(sys.argv[3]); what = sys.argv[4] if len(sys.argv) > 4 else 'wide'; reset()
-    if NIGHT: world(SKY, .75); sun((-.35, .55, .75), '#cfe0ff', 2.2, 4); sun((.5, -.8, .5), '#8fb4ff', .5, 20)
-    else: world([(0, '#fff0d6'), (.2, '#d9ecff'), (.55, '#8cc6f6'), (1, '#4c9bea')], .78); sun((-.66, -.5, .6), '#ffe2b0', 2.9, 4)
+    if NIGHT: world(SKY, .75); sun((-.35, .55, .75), '#cfe0ff', 2.2, 4); sun((.6, -.7, .5), '#8fb4ff', .6, 20)
+    else: world([(0, '#fff0d6'), (.2, '#d9ecff'), (.55, '#8cc6f6'), (1, '#4c9bea')], .78); sun((.62, -.52, .6), '#ffe6ba', 3.5, 4)
     if what == 'bank': bank(); window = BANK
     else: view = VIEWS[what]; build(view); sea(view['size'][0]); window = (0, 0, *view['size'])
     print('built', round(time.time() - t0, 1)); camera(*window, q); shoot(path, spp); print('took', round(time.time() - t0, 1))
