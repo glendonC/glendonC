@@ -9,5 +9,5 @@
   <source media="(max-width: 768px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/glendonC/glendonC/main/assets/salidium-night-phone.svg">
   <source media="(max-width: 768px)" srcset="https://raw.githubusercontent.com/glendonC/glendonC/main/assets/salidium-day-phone.svg">
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/glendonC/glendonC/main/assets/salidium-night.svg">
-  <img width="846" src="https://raw.githubusercontent.com/glendonC/glendonC/main/assets/salidium-day.svg" alt="Salidium: agent understanding. In a dig deep inside a mountain, a shiba hops over still water and leaves a box behind for every step: a command, a search, some code, a bone. With every landing more rock falls off a giant T-rex skull, until all of it is free and its jaw clacks.">
+  <img width="846" src="https://raw.githubusercontent.com/glendonC/glendonC/main/assets/salidium-day.svg" alt="Salidium: agent understanding. In a cave deep inside a mountain, with a lantern and a shovel in the sand, a shiba hops over still water, nose to nose with a giant T-rex skull in the rock. Every step leaves a box behind: a command, a search, some code, a bone. With every landing more rock falls off the skull, until all of it is free, an eye lights up and its jaw chatters.">
 </picture></a>

@@ -38,7 +38,7 @@ def build(view):
     ledge = np.zeros(X.shape, bool)
     if 'goat' in view:                                # a flat place for four hooves, and rough steps around it
         x, y = view['goat']; top_ = np.quantile(H[np.hypot(X - x, Y - y) < 9], .75); d = np.hypot((X - x + 4) / 19, (Y - y + 4) / 9.5); ledge = d < 1; step = np.floor(cells(X, Y, 8, 77)[0] * 5) * S * 1.2
-        H = np.where(ledge, top_, np.where(d < 2.6, np.minimum(np.maximum(H, top_ - 6 - 34 * (d - 1) - 55 * (d - 1) ** 2 - step), top_ - S * 1.2 - step * .8), H))
+        H = np.where(ledge, top_, np.where(d < 2.6, np.minimum(np.maximum(H, top_ - 3 - 12 * (d - 1) - 62 * (d - 1) ** 2 - step), top_ - S - step * .9), H))
     K, k = blocks(X, Y, H, S); occ = k < K[..., None]; z = k * S; shape = occ.shape + (3,); pick = lambda *c: np.array([lin(h) for h in c], np.float32)
     n1, n2 = noise(X, Y, 34, 21)[..., None], noise(X, Y, 8, 22)[..., None]; tone, _ = cells(X, Y, 11, 9)
     pale, warm, gray, seam, moss, moss2 = pick('#f3ebdb', '#e0cfb2', '#aeb5c4', '#7f8aa4', '#7fb56c', '#4f9660')

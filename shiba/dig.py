@@ -15,7 +15,7 @@ T, P = math.radians(TURN), math.radians(PITCH)
 
 # the rock lies in layers: (up to this high, two shades)
 LAYERS = ([(34, '#1a6b6a', '#13585a'), (41, '#56b3a2', '#469c8f'), (128, '#125052', '#0d4246'), (134, '#3f9689', '#33837a'), (196, '#165c5c', '#104c4f'), (202, '#358a80', '#2b776f'), (999, '#114a4e', '#0c3c42')] if NIGHT else
-          [(34, '#1f93ac', '#177d96'), (41, '#8fdcd2', '#74cbc6'), (128, '#14708f', '#0f6080'), (134, '#7cd2cd', '#61c0c0'), (196, '#1b8cab', '#147a99'), (202, '#6ac8ca', '#52b5bd'), (999, '#137291', '#0e6180')])
+          [(34, '#179b91', '#108781'), (41, '#7ec6ab', '#65b79e'), (128, '#0e8081', '#097073'), (134, '#6dbda4', '#54ad97'), (196, '#139a95', '#0d8a88'), (202, '#5cb6a1', '#46aa99'), (999, '#0d8282', '#087173')])
 
 class Skull:
     """All blocks of the skull, where they are in the world and on the screen, and in which stage of the dig they come out."""
@@ -132,7 +132,7 @@ if __name__ == '__main__':
     for stage in stages:
         old = bpy.data.objects.get('rock')
         if old: bpy.data.objects.remove(old)
-        o = wall.build(min(stage, 5), '#1c5c60' if NIGHT else '#a4f0ee', '#4fae9e' if NIGHT else '#98f0ee')
+        o = wall.build(min(stage, 5), '#1c5c60' if NIGHT else '#a4f0da', '#4fae9e' if NIGHT else '#98f0d7')
         parts['jaw'].hide_render = stage in (6, 8); o.is_holdout = stage in (7, 8); o.visible_camera = stage < 9; parts['head'].visible_camera = stage not in (7, 9); parts['jaw'].visible_camera = stage < 8                      # the rock still hides the far side of the skull
         for name in ('sand', 'shovel'): bpy.data.objects[name].visible_camera = stage not in (7, 8)
         for name in ('lantern', 'flame'): bpy.data.objects[name].visible_camera = stage < 7

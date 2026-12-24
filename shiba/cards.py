@@ -222,8 +222,8 @@ def climb(O, v, card, night):
 
 # ---- Salidium: what happened, and why? Every step stays there as a box, and every step frees a bit more of what is hidden in the rock. ----
 
-STEPS = [('prompt', 12), ('look', 14), ('code', 13), ('prompt', 12), ('bone', 14), ('code', 13), ('look', 14)]     # the picture on each box, and how many blocks high it is, as in boxes.py
-FREE, SHUT = 4, 6                                 # on this landing the skull wakes up, and on this one the rocks come down again
+STEPS = [('code', 13), ('prompt', 12), ('bone', 14), ('code', 13), ('look', 14), ('prompt', 12), ('look', 14)]     # the picture on each box, and how many blocks high it is, as in boxes.py
+FREE, SHUT = 2, 4                                 # on this landing the skull is free and wakes up, and on this one the rocks come down again. It starts half free, so nobody has to wait long.
 CHIPS = [(-34, -20, 19, .0), (-20, 14, 13, .05), (-8, -34, 23, .02), (4, 6, 12, .08), (14, -16, 20, .0), (26, 20, 15, .06), (36, -26, 12, .1), (-28, 34, 11, .04), (20, 40, 17, .1), (2, -48, 12, .03), (-40, 4, 10, .09), (38, 4, 21, .03)]     # pieces of rock: where, how big, how late
 
 def dig(O, v, night, line):
@@ -232,9 +232,9 @@ def dig(O, v, night, line):
     full = ims[0]; full.alpha_composite(changed(ims[1], full.crop((round(x0 * k), 0, round(x0 * k) + ims[1].width, full.height))), (round(x0 * k), 0))          # the tip of its snout always sticks out
     def piece(id_, im, quality=82):                   # only as big as it needs to be
         a, b, c, d = trim([im], k); return f'<g id="{id_}">{image(im.crop((a, b, c, d)), id_, x0 + a / k, line - high + b / k, (c - a) / k, (d - b) / k, quality)}</g>'
-    out = f'<g id="wall">{image(full, "wall", 0, line - high, W, high, 82)}</g>'; crash = SHUT * HOP + .34; back = {i: crash + (5 - i) * .1 for i in range(2, 6)}; free = FREE * HOP + .3
+    out = f'<g id="wall">{image(full, "wall", 0, line - high, W, high, 82)}</g>'; crash = SHUT * HOP + .34; back = {i: crash + (5 - i) * .1 for i in range(2, 6)}; free = FREE * HOP + .3; when = {i: (FREE - 6 + i) % SPOTS for i in range(2, 6)}
     for i in range(2, 6):                             # every landing takes off one more piece. At the end the rocks come down again, at the back of the head first.
-        out += piece(f'p{i}', changed(ims[i], ims[i - 1])); wall += f'<g class="p{i}"><use href="#p{i}"/></g>'; css += f'.p{i}{{animation:p{i} {LOOP:g}s step-end infinite}}@keyframes p{i}{{0%{{opacity:0}}{share((i - 2) * HOP + .05)}{{opacity:1}}{share(back[i])}{{opacity:0}}}}'
+        out += piece(f'p{i}', changed(ims[i], ims[i - 1])); wall += f'<g class="p{i}"><use href="#p{i}"/></g>'; a, b = when[i] * HOP + .05, back[i]; css += f'.p{i}{{animation:p{i} {LOOP:g}s step-end infinite}}@keyframes p{i}{{' + ''.join(f'{share(t)}{{opacity:{o}}}' for t, o in ([(0, 0), (a, 1), (b, 0)] if a < b else [(0, 1), (b, 0), (a, 1)])) + '}'
     # the whole skull: the lower jaw is a piece of its own now, so it can clack
     jx, jy = at['joint'][0], line - at['joint'][1]; turn = lambda a: f'transform:rotate({-a:.1f}deg)'      # above 0 is open
     chomp = lambda t: [(t, turn(0)), (t + .09, turn(2)), (t + .15, turn(-9.5)), (t + .2, turn(-7.5)), (t + .25, turn(-9.5)), (t + .36, turn(0))]         # it only ever closes, so its chin stays out of the water
@@ -247,16 +247,16 @@ def dig(O, v, night, line):
     css += keys('eye', LOOP, [(0, 'opacity:0;transform:scaleY(.1)'), (free - .1, 'opacity:0;transform:scaleY(.1)'), (free - .08, 'opacity:1;transform:scaleY(.1)'), (free, 'opacity:1;transform:none')] + blink(free + 1.05) + [(crash - .16, 'opacity:1;transform:none'), (crash - .1, 'opacity:1;transform:scaleY(.1)'), (crash - .04, 'opacity:0;transform:scaleY(.1)'), (LOOP, 'opacity:0;transform:scaleY(.1)')])
     wall += f'<g transform="translate({n(ex - 2)} {n(ey)})"><g class="eye"><circle r="20" fill="url(#glow)" opacity=".8"/><path fill="#ffc53d" d="M-4.5-6h9v12h-9z"/><path fill="#fff6d8" d="M-4.5-6h4v5h-4z"/></g></g>'
     a, b, c, d = trim([ims[9]], k); out += f'<g id="sand">{image(ims[9].crop((a, b, c, d)), "sand", a / k, line - high + b / k, (c - a) / k, (d - b) / k, 82)}</g>'; wall += '<use href="#sand"/>'          # in front of the jaw
-    if not night:                                     # some daylight falls in from above
-        out += f'<radialGradient id="day">{stops((0, "#e6fff4", .5), (.4, "#c9fff0", .24), (1, "#b5fff0", 0))}</radialGradient>'; wall += f'<ellipse cx="{n(W * .52)}" cy="-30" rx="{n(W * .46)}" ry="{n(line * .95)}" fill="url(#day)"/>'
+    if not night:                                     # some daylight falls in from above, but not on the words
+        out += f'<radialGradient id="day">{stops((0, "#ecfff2", .44), (.4, "#ccffec", .2), (1, "#b5ffec", 0))}</radialGradient>'; wall += f'<ellipse cx="{n(W * (.52 if W > 600 else .86))}" cy="-30" rx="{n(W * .46)}" ry="{n(line * .95)}" fill="url(#day)"/>'
     # what falls off with every landing, and what comes down at the end
-    top, left_, right_ = ('#3a9d94', '#15504f', '#227272') if night else ('#7fd6d6', '#12667f', '#1f8dab'); out += f'<g id="chip"><path fill="{right_}" d="M0 0L.87-.3V.7L0 1z"/><path fill="{left_}" d="M0 0L-.87-.3V.7L0 1z"/><path fill="{top}" d="M0 0L.87-.3L0-.6L-.87-.3z"/></g>'; bits = ''
+    top, left_, right_ = ('#3a9d94', '#15504f', '#227272') if night else ('#77c9b6', '#117777', '#1da19e'); out += f'<g id="chip"><path fill="{right_}" d="M0 0L.87-.3V.7L0 1z"/><path fill="{left_}" d="M0 0L-.87-.3V.7L0 1z"/><path fill="{top}" d="M0 0L.87-.3L0-.6L-.87-.3z"/></g>'; bits = ''
     for i, (dx, dy, big, late) in enumerate(CHIPS):
         points = []; fall = max(60, 118 - dy)
         for t in np.linspace(0, .52, 8): points.append((.05 + late + t, f'opacity:1;transform:translate({dx * (1 + 1.1 * t / .52):.0f}px,{dy + fall * (t / .52) ** 2 - 26 * math.sin(math.pi * min(1, t / .4)) * (t < .4):.0f}px) rotate({(dx * 1.6 + 30) * t:.0f}deg)'))
         css += keys(f'c{i}', HOP, [(0, 'opacity:0')] + [(points[0][0] - .001, 'opacity:0')] + points + [(points[-1][0] + .06, 'opacity:0'), (HOP, 'opacity:0')]); bits += f'<g class="c{i}" opacity="0"><use href="#chip" transform="scale({big * .62:.1f})"/></g>'
-    boxes = {i + 1: (a, b, line - d, line - c) for i, (a, b, c, d) in enumerate(at['pieces'])}; middle = lambda i: ((boxes[i][0] + boxes[i][1]) / 2, (boxes[i][2] + boxes[i][3]) / 2); spots = [middle(i) for i in range(2, 6)] + [(min(jx - 24, W - 60), jy + 6)]
-    css += f'.bits{{animation:bits {LOOP:g}s step-end infinite}}@keyframes bits{{' + ''.join(f'{share(i * HOP)}{{opacity:1;{shift(*p)}}}' for i, p in enumerate(spots)) + f'{share((FREE + 1) * HOP - .02)}{{opacity:0}}}}'
+    boxes = {i + 1: (a, b, line - d, line - c) for i, (a, b, c, d) in enumerate(at['pieces'])}; middle = lambda i: ((boxes[i][0] + boxes[i][1]) / 2, (boxes[i][2] + boxes[i][3]) / 2); spots = {when[i]: middle(i) for i in range(2, 6)} | {FREE: (min(jx - 24, W - 60), jy + 6)}
+    css += f'.bits{{animation:bits {LOOP:g}s step-end infinite}}@keyframes bits{{' + ''.join(f'{share(i * HOP)}{{' + (f'opacity:1;{shift(*spots[i])}' if i in spots else 'opacity:0') + '}' for i in range(SPOTS)) + '}'
     rng = np.random.default_rng(8); rocks = ''
     for i in range(20):
         p = 5 - i % 4; a, b, c, d = boxes[p]; x, y, big = rng.uniform(a + 6, b - 6), rng.uniform(c + 4, d - 10), rng.uniform(15, 31); hit = back[p] + rng.uniform(-.05, .05); fall = .34; tilt = rng.uniform(-40, 40)
@@ -264,12 +264,12 @@ def dig(O, v, night, line):
         rocks += f'<g class="r{i}" opacity="0"><use href="#chip" transform="scale({big * .62:.1f})"/></g>'
     # the lantern: a bright glow around it, and a wide warm one on the rock
     lx, ly = at['light']; out += f'<radialGradient id="glow">{stops((0, "#ffd98a", .75), (.45, "#ffc25a", .28), (1, "#ffb347", 0))}</radialGradient><radialGradient id="warm">{stops((0, "#ffdc96", .34 if night else .2), (.5, "#ffcf7d", .13 if night else .07), (1, "#ffc56b", 0))}</radialGradient>'
-    lights = f'<circle class="lamp" cx="{n(lx)}" cy="{n(line - ly)}" r="{74 if night else 54}" fill="url(#glow)"/>'; wall += f'<circle cx="{n(lx)}" cy="{n(line - ly + 30)}" r="{250 if W > 600 else 200}" fill="url(#warm)"/>'
+    lights = f'<circle class="lamp" cx="{n(lx)}" cy="{n(line - ly)}" r="{74 if night else 54}" fill="url(#glow)"/>'; wall += f'<circle cx="{n(lx)}" cy="{n(line - ly + 30)}" r="{250 if W > 600 else 200 if night else 150}" fill="url(#warm)"/>'
     css += '.lamp{opacity:.8;animation:lamp 3.7s ease-in-out infinite}@keyframes lamp{0%,100%{opacity:.8}18%{opacity:.68}26%{opacity:.86}55%{opacity:.72}71%{opacity:.88}}'
-    return out, css, f'<use href="#wall"/>{wall}', f'<g clip-path="url(#over)"><g class="bits" transform="translate({n(spots[2][0])} {n(spots[2][1])})">{bits}</g>{rocks}</g>{lights}'
+    return out, css, f'<use href="#wall"/>{wall}', f'<g clip-path="url(#over)"><g class="bits" transform="translate({n(spots[FREE][0])} {n(spots[FREE][1])})">{bits}</g>{rocks}</g>{lights}'
 
 def trail(O, v, card, night):
-    W, H = v['w'], v['h']; phone = W < 600; water = H - 66; line = water - (88 if phone else 70); trip = Trip(176 if phone else 490, W); steps_ = [(icon, tall * 6.2 * math.cos(PITCH)) for icon, tall in STEPS]
+    W, H = v['w'], v['h']; phone = W < 600; water = H - 66; line = water - (88 if phone else 70); trip = Trip(176 if phone else 490, W); steps_ = [(icon, (tall - .8) * 6.2 * math.cos(PITCH)) for icon, tall in STEPS]          # the lowest bit is under water, so no gap opens when a box bobs up
     css, spots, rings = '', '', ''; seen = trip.early - .1; hop_top = 24
     pop = [(0, 'opacity:0;transform:scale(.2)'), (seen, 'opacity:0;transform:scale(.2)'), (seen + .03, 'opacity:1;transform:scale(.55)')] + [(seen + .03 + .33 * p, f'opacity:1;transform:scale({.55 + .45 * spring(p, 2.6):.3f})') for p in (.2, .4, .6, .8, 1)] + [(LOOP, 'opacity:1;transform:none')]
     css += keys('pop', LOOP, pop)
@@ -288,12 +288,12 @@ def trail(O, v, card, night):
     moods = []
     for i, (icon, _) in enumerate(STEPS): t = i * HOP; moods += [(t, 'open'), (t + .08, 'shut'), (t + .2, 'wow' if icon == 'bone' else 'happy' if i == FREE + 1 else 'open'), (t + .78, 'air')]
     lit = lamplit if night else lambda im, much=1.: im; pup, more = dog(O, path, moods, lit); pieces, moves, wall, front = dig(O, v, night, line)
-    far, deep, tint = ('#2f8f86', '#06262b', '#0d3f42') if night else ('#8fdce0', '#1f7fa0', '#3f9db4')
+    far, deep, tint = ('#2f8f86', '#06262b', '#0d3f42') if night else ('#86d3c5', '#1d9496', '#3ba9a5')
     style = trip.passing() + css + more + moves
     defs = (down('deep', (0, far, .25), (.35, deep, .5), (1, deep, .86)) + pieces + f'<clipPath id="wet"><path d="M-90 300V{n(FOOT[0][1])}{BELOW}V300z"/></clipPath><clipPath id="dry"><path d="M-90-300V{n(FOOT[0][1])}{BELOW}V-300z"/></clipPath><clipPath id="over"><path d="M0 0H{W}V{line}H0z"/></clipPath><clipPath id="under"><path d="M0 {line}H{W}V{H}H0z"/></clipPath>'
             + ''.join(f'<g id="{i}{t}">{still(sunken(lit(load(O, f"step-{i}{t}"), .5), tint) if t else lit(load(O, f"step-{i}"), .5), i + t, BOX, 82)}</g>' for i in sorted({s[0] for s in STEPS}) for t in ('', '-m')))
     body = (f'<path fill="{deep if night else far}" d="M0 0H{W}V{H}H0z"/>{wall}<g clip-path="url(#under)"><g transform="translate(0 {2 * line}) scale(1 -1)">{wall}</g></g><path fill="url(#deep)" d="M0 {line}H{W}V{H}H0z"/>{front}{rings}{spots}'
-            f'<g transform="translate({trip.x} {water})">{pup}</g>' + sign(O, v, card, '#04282c' if night else '#0f3f5c'))
+            f'<g transform="translate({trip.x} {water})">{pup}</g>' + sign(O, v, card, '#04282c' if night else '#0b433f'))
     return page(v, style, defs, body)
 
 SCENES = dict(climb=climb, trail=trail)
