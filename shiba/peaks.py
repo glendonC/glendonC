@@ -14,7 +14,7 @@ VIEWS = {
      (36, 330, 112, 52, .9), (110, 360, 82, 44, .95), (240, 350, 74, 40, .9), (310, 370, 70, 46, .9), (366, 330, 58, 26, .8),
      (176, 70, 112, 34, .28), (134, 96, 74, 22, .5), (222, 110, 58, 18, .6), (24, 120, 60, 26, .6)]),
   'tall': dict(size=(470, 400), pavilion=(96, 80), summit=(404, 190), goat=(318, 236), rocks=[
-     (404, 190, 306, 72, .74), (318, 236, 226, 48, .85), (462, 150, 236, 44, .75), (360, 124, 162, 32, .7), (284, 200, 128, 28, .75), (436, 100, 128, 28, .65), (336, 84, 82, 20, .6), (248, 262, 84, 24, .8),
+     (404, 190, 334, 72, .74), (318, 236, 294, 52, .85), (462, 150, 236, 44, .75), (360, 124, 162, 32, .7), (284, 200, 128, 28, .75), (436, 100, 128, 28, .65), (336, 84, 82, 20, .6), (248, 262, 84, 24, .8),
      (204, 340, 118, 42, .9), (156, 362, 84, 38, .9), (56, 344, 148, 50, .9), (6, 350, 104, 40, .9), (112, 372, 66, 34, .9),
      (96, 80, 146, 36, .28), (54, 106, 96, 24, .5), (142, 120, 74, 20, .6), (8, 124, 80, 26, .6)]) }
 
@@ -37,8 +37,8 @@ def build(view):
     wide, high = view['size']; i0, j0, X, Y = lattice(-50, wide + 50, -20, 460, S); H, own, crack = spires(X, Y, view['rocks']); H[(X < -48) | (X > wide + 48) | (Y > 455)] = 0
     ledge = np.zeros(X.shape, bool)
     if 'goat' in view:                                # a flat place for four hooves, and rough steps around it
-        x, y = view['goat']; top_ = np.quantile(H[np.hypot(X - x, Y - y) < 9], .75); d = np.hypot((X - x - 1) / 14, (Y - y + 4) / 9.5); ledge = d < 1; step = np.floor(cells(X, Y, 8, 77)[0] * 5) * S * 1.2
-        H = np.where(ledge, top_, np.where(d < 2.6, np.minimum(np.maximum(H, top_ - 6 - 34 * (d - 1) - step), top_ - S * 1.2 - step * .8), H))
+        x, y = view['goat']; top_ = np.quantile(H[np.hypot(X - x, Y - y) < 9], .75); d = np.hypot((X - x + 4) / 19, (Y - y + 4) / 9.5); ledge = d < 1; step = np.floor(cells(X, Y, 8, 77)[0] * 5) * S * 1.2
+        H = np.where(ledge, top_, np.where(d < 2.6, np.minimum(np.maximum(H, top_ - 6 - 34 * (d - 1) - 55 * (d - 1) ** 2 - step), top_ - S * 1.2 - step * .8), H))
     K, k = blocks(X, Y, H, S); occ = k < K[..., None]; z = k * S; shape = occ.shape + (3,); pick = lambda *c: np.array([lin(h) for h in c], np.float32)
     n1, n2 = noise(X, Y, 34, 21)[..., None], noise(X, Y, 8, 22)[..., None]; tone, _ = cells(X, Y, 11, 9)
     pale, warm, gray, seam, moss, moss2 = pick('#f3ebdb', '#e0cfb2', '#aeb5c4', '#7f8aa4', '#7fb56c', '#4f9660')
@@ -53,8 +53,9 @@ def build(view):
         key = (int(X[i, j] // 9), int(Y[i, j] // 9)); share = H[i, j] / max(own[i, j], 1)
         if key in taken or n > 240 or rng.random() > (.75 if share < .55 else .4 if share < .85 else .22): continue
         if any(abs(X[i, j] - x) < 36 and abs(Y[i, j] - y) < 40 for x, y in (view['pavilion'], view['summit'], view.get('goat', (-999, 0)))): continue
-        taken.add(key); n += 1; lt, ls = leaf[rng.integers(0, 2)]
-        for lvl, r in enumerate([2, 1, 2, 1, 1, 0] if rng.random() < .5 else [1, 1, 1, 0]):
+        taken.add(key); n += 1; lt, ls = leaf[rng.integers(0, 2)]; layers = [2, 1, 2, 1, 1, 0] if rng.random() < .5 else [1, 1, 1, 0]
+        if H[max(0, i - 2):i + 3, max(0, j - 2):j + 3].max() > H[i, j] + 2.5 * S: continue          # it would be half inside the rock
+        for lvl, r in enumerate(layers):
             kk = K[i, j] + 1 + lvl
             if kk >= occ.shape[2]: break
             for a in range(-r, r + 1):
@@ -76,7 +77,8 @@ def heap(rng, x, y, r, side=(1, -1)):
 
 def clouds(name, lumps, box, floor, v=2.7, soft=3.2):
     """Turns the lumps into blocks and paints them: white where they face the light, a little of the sky's blue where they turn away and where two of them meet."""
-    x0, x1, y0, y1 = box; i0, j0, X, Y = lattice(x0 - 8, x1 + 8, y0 - 8, y1 + 8, v); tall = int(max(z + r for _, _, z, r in lumps) / v) + 3; Z = (np.arange(tall) + .5) * v; keep = (X > x0) & (X < x1) & (Y > y0) & (Y < y1); q = v / math.sqrt(2)
+    lumps = [l for l in lumps if l[3] > 1.7 * v]; x0, x1, y0, y1 = box; i0, j0, X, Y = lattice(x0 - 8, x1 + 8, y0 - 8, y1 + 8, v);          # anything smaller is a spike, not a lump
+    tall = int(max(z + r for _, _, z, r in lumps) / v) + 3; Z = (np.arange(tall) + .5) * v; keep = (X > x0) & (X < x1) & (Y > y0) & (Y < y1); q = v / math.sqrt(2)
     occ = np.zeros((*X.shape, tall), bool); N = np.zeros((*occ.shape, 3), np.float32); W = np.zeros(occ.shape, np.float32)
     for x, y, z, r in lumps:
         far = r + soft * 1.6; ci, cj = (x + y) / q / 2 - i0, (y - x) / q / 2 - j0; w = int(far / q / math.sqrt(2)) + 2; a, b, c, d = max(0, int(ci) - w), int(ci) + w + 1, max(0, int(cj) - w), int(cj) + w + 1; e, f = max(0, int((z - far) / v)), max(0, int((z + far) / v) + 2)
@@ -167,7 +169,7 @@ def put_goat(at, X, Y, H, pose='look', size=2.3):
     body = solid('goat', goat(pose), coat(), (3, .5, 0), size, grain=.03); body.location = place; body.rotation_euler[2] = turn; out = [body]
     if pose in ('stare', 'blink'):
         neck = place + Vector((-4.6 * size * math.cos(turn), -4.6 * size * math.sin(turn) - 1, 0)); head = solid('head', stare(pose == 'blink'), coat(), (.5, .5, 0), size, grain=.03); head.location = neck; out.append(head)
-        if NIGHT and pose == 'stare': shine = solid('eyes', Blocks().fill((-2, -2), (-3, -3), (13, 13), '#ffe9a0').fill((2, 2), (-3, -3), (13, 13), '#ffe9a0'), paint_material('eyes', .9, 0, emit=2.2), (.5, .5, 0), size); shine.location = neck; out.append(shine)      # goats' eyes shine in the dark
+        if NIGHT and pose == 'stare': shine = solid('eyes', Blocks().fill((-2, -2), (-3, -3), (13, 13), '#ffe9a0').fill((2, 2), (-3, -3), (13, 13), '#ffe9a0'), paint_material('eyes', .9, 0, emit=1.2), (.5, .5, 0), size); shine.location = neck; out.append(shine)      # goats' eyes shine in the dark
     return out
 
 if __name__ == '__main__':

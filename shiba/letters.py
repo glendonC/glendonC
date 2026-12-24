@@ -35,7 +35,7 @@ def word(str_, deep=3):
 if __name__ == '__main__':
     path, q, spp, size = sys.argv[1], float(sys.argv[2]), int(sys.argv[3]), float(sys.argv[4])
     for w in sys.argv[5:]:
-        reset(); world([(0.0, '#ffffff'), (0.4, '#dcefff'), (1.0, '#cfe6ff')], 0.8); sun(SUN, '#fff6e6', 0.9, 6)
+        reset(); world([(0.0, '#ffffff'), (0.4, '#dcefff'), (1.0, '#cfe6ff')], 0.8); sun((0.55, -0.75, 0.62), '#fff6e6', 0.9, 6)
         b, n = word(w); solid(w, b, paint_material('letters', 0.6, 0.1 * size), size=size, grain=0.0).rotation_euler[2] = math.radians(SLANT)
         wide, high = n * size * math.cos(math.radians(SLANT)) + 3 * size, 9 * size + n * size * math.sin(math.radians(SLANT)) * math.sin(math.radians(PITCH)) + 3 * size
         camera(-10, -6, round(wide + 20), round(high + 14), q); shoot(path.replace('#', w.lower().replace(' ', '-')), spp)

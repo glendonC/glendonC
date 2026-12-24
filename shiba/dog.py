@@ -16,8 +16,8 @@ EYES = {
     'happy': [(4, 8), (5, 9), (6, 10), (7, 9), (8, 8)],
 }
 
-def head(eyes='open', ears=0.0, flap=None):
-    """28 wide, 28 deep, 27 tall, looking toward -y. ears: how far they lie back. flap: 0 to 1, the tongue flies in the wind."""
+def head(eyes='open', ears=0.0, flap=None, hang=False):
+    """28 wide, 28 deep, 27 tall, looking toward -y. ears: how far they lie back. flap: 0 to 1, the tongue flies in the wind. hang: it just hangs out."""
     m, box = Blocks(), ((0, 28), (0, 34), (0, 27))
     off = lambda x: abs(x - 13.5)
     def shape(x, y, z, _):
@@ -46,13 +46,19 @@ def head(eyes='open', ears=0.0, flap=None):
                 if y > 1 or z == 7 or 12 < x < 15: m.set(x, y, z, ink)
     for a, z in ((0, 3), (1, 3), (2, 3), (3, 4)):
         for x in (13 - a, 14 + a): dab(x, z, ink)
-    if flap is None:
+    if flap is None and not hang:
         for x in (13, 14):
             for z in (1, 2): dab(x, z, tongue)
     else:
         for x in range(11, 17):
             for z in (1, 2):
                 if z == 2 or 11 < x < 16: dab(x, z, '#7d2b35')
+    if hang:
+        for z in range(-3, 2):
+            for x in range(12, 16):
+                if z > -3 or 12 < x < 15:
+                    for y in (1, 2): m.set(x, y, z, '#d95d55' if x in (13, 14) and z > -2 else tongue)
+    elif flap is not None:
         for i in range(9):
             low = round(-0.12 * i + 1.5 * (i / 8) * math.sin(0.8 * i - 2 * math.pi * flap))
             for h in range(3 if i < 8 else 2): m.set(13 - i, 0, low + h, tongue)

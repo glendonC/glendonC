@@ -6,7 +6,7 @@ from mathutils import Matrix, Vector
 
 NIGHT = os.environ.get('TIME') == 'night'
 PITCH = 10  # how far we look down, in degrees
-SUN = (0.55, -0.75, 0.62)  # where the sun is
+SUN = (-0.5, -0.75, 0.7) if NIGHT else (0.55, -0.75, 0.62)  # where the sun is, and at night the moon
 SKY = [(0.0, '#4f86b8'), (0.15, '#2f5f98'), (0.5, '#1b3f78'), (1.0, '#122c5c')] if NIGHT else [(0.0, '#fff0cf'), (0.12, '#d3ecff'), (0.45, '#7cc3f7'), (1.0, '#3f93ea')]
 
 def lin(hexcolor):
