@@ -140,7 +140,7 @@ if __name__ == '__main__':
         old = bpy.data.objects.get('rock')
         if old: bpy.data.objects.remove(old)
         o = wall.build(min(stage, 5), '#1c5c60' if NIGHT else '#a4f0da', '#4fae9e' if NIGHT else '#98f0d7')
-        parts['jaw'].hide_render = stage in (6, 8); o.is_holdout = stage in (7, 8); o.visible_camera = stage < 9; parts['head'].visible_camera = stage not in (7, 9); parts['jaw'].visible_camera = stage < 8                      # the rock still hides the far side of the skull
+        parts['jaw'].hide_render = stage in (6, 8); o.is_holdout = stage > 6; parts['head'].visible_camera = stage not in (7, 9); parts['jaw'].visible_camera = stage < 8                      # the rock still hides the far side of the skull, and the sand under it, where it is dark
         for name in ('sand', 'shovel'): bpy.data.objects[name].visible_camera = stage not in (7, 8)
         for name in ('lantern', 'flame'): bpy.data.objects[name].visible_camera = stage < 7
         camera(*((0, 0, wide, high) if stage in (0, 9) else region), q); shoot(f'{path}/dig{tag}-{stage}.png', spp); print('stage', stage, round(time.time() - t0, 1), flush=True)

@@ -250,7 +250,7 @@ def dig(O, v, night, line):
     if not night:                                     # some daylight falls in from above, but not on the words
         out += f'<radialGradient id="day">{stops((0, "#ecfff2", .44), (.4, "#ccffec", .2), (1, "#b5ffec", 0))}</radialGradient>'; wall += f'<ellipse cx="{n(W * (.52 if W > 600 else .86))}" cy="-30" rx="{n(W * .46)}" ry="{n(line * .95)}" fill="url(#day)"/>'
     # what falls off with every landing, and what comes down at the end
-    top, left_, right_ = ('#3a9d94', '#15504f', '#227272') if night else ('#77c9b6', '#117777', '#1da19e'); out += f'<g id="chip"><path fill="{right_}" d="M0 0L.87-.3V.7L0 1z"/><path fill="{left_}" d="M0 0L-.87-.3V.7L0 1z"/><path fill="{top}" d="M0 0L.87-.3L0-.6L-.87-.3z"/></g>'; bits = ''
+    top, left_, right_ = ('#46987c', '#17493d', '#276d59') if night else ('#77c9b6', '#11736c', '#1f9c91'); out += f'<g id="chip"><path fill="{right_}" d="M0 0L.87-.3V.7L0 1z"/><path fill="{left_}" d="M0 0L-.87-.3V.7L0 1z"/><path fill="{top}" d="M0 0L.87-.3L0-.6L-.87-.3z"/></g>'; bits = ''
     for i, (dx, dy, big, late) in enumerate(CHIPS):
         points = []; fall = max(60, 118 - dy)
         for t in np.linspace(0, .52, 8): points.append((.05 + late + t, f'opacity:1;transform:translate({dx * (1 + 1.1 * t / .52):.0f}px,{dy + fall * (t / .52) ** 2 - 26 * math.sin(math.pi * min(1, t / .4)) * (t < .4):.0f}px) rotate({(dx * 1.6 + 30) * t:.0f}deg)'))
