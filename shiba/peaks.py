@@ -1,5 +1,8 @@
 """Seorak: the granite peaks of the real mountain, above a sea of clouds, seen from near the top. 1 unit = 1 pixel on the card.
-Usage: peaks.py out.png scale samples [wide|tall|bank]"""
+Usage: peaks.py out.png scale samples [wide|tall|bank] [goat]
+The goat moves, so it is not in the picture: every pose gets a small one of its own, out-goat-<pose>.png, and out-goat.json says where it
+belongs. With "goat" at the end only those are rendered."""
+import json
 from ground import *
 S = 2.9                                  # size of a block, the same as the shiba's
 
@@ -34,7 +37,7 @@ def build(view):
     wide, high = view['size']; i0, j0, X, Y = lattice(-50, wide + 50, -20, 460, S); H, own, crack = spires(X, Y, view['rocks']); H[(X < -48) | (X > wide + 48) | (Y > 455)] = 0
     ledge = np.zeros(X.shape, bool)
     if 'goat' in view:                                # a flat place for four hooves, and rough steps around it
-        x, y = view['goat']; top_ = np.quantile(H[np.hypot(X - x, Y - y) < 9], .75); d = np.hypot((X - x - 1) / 12.5, (Y - y + 4) / 8.5); ledge = d < 1; step = np.floor(cells(X, Y, 8, 77)[0] * 5) * S * 1.2
+        x, y = view['goat']; top_ = np.quantile(H[np.hypot(X - x, Y - y) < 9], .75); d = np.hypot((X - x - 1) / 14, (Y - y + 4) / 9.5); ledge = d < 1; step = np.floor(cells(X, Y, 8, 77)[0] * 5) * S * 1.2
         H = np.where(ledge, top_, np.where(d < 2.6, np.minimum(np.maximum(H, top_ - 6 - 34 * (d - 1) - step), top_ - S * 1.2 - step * .8), H))
     K, k = blocks(X, Y, H, S); occ = k < K[..., None]; z = k * S; shape = occ.shape + (3,); pick = lambda *c: np.array([lin(h) for h in c], np.float32)
     n1, n2 = noise(X, Y, 34, 21)[..., None], noise(X, Y, 8, 22)[..., None]; tone, _ = cells(X, Y, 11, 9)
@@ -59,8 +62,7 @@ def build(view):
                     if abs(a) + abs(b) <= r + (r > 1) and 0 < i + a < occ.shape[0] and 0 < j + b < occ.shape[1]: occ[i + a, j + b, kk] = True; top[i + a, j + b, kk] = lt; side[i + a, j + b, kk] = ls
         if K[i, j] < occ.shape[2]: occ[i, j, K[i, j]] = True; side[i, j, K[i, j]] = lin('#7a5a44')
     terrain('rocks', occ, top, side, i0, j0, hazy('rocks', '#2f5f96' if NIGHT else '#d5ebfb', 120, 460, .8, .75, 46), S)
-    put_pavilion(view['pavilion'], X, Y, H); put_flag(view['summit'], X, Y, H)
-    if 'goat' in view: put_goat(view['goat'], X, Y, H)
+    put_pavilion(view['pavilion'], X, Y, H); put_flag(view['summit'], X, Y, H); return X, Y, H
 
 def heap(rng, x, y, r, side=(1, -1)):
     """One cloud: a few big round lumps next to each other, smaller ones all over their upper half, and even smaller ones on those."""
@@ -131,22 +133,54 @@ def put_flag(at, X, Y, H, size=2.6):
         for z in range(13 - round((9 - x) * .62), 14): b.set(x, 0, z - (1 if 3 <= x <= 5 else 0), ('#ff9a2e', '#e9791a') if x % 9 != 8 else '#ffb95c')
     near = np.hypot(X - at[0], Y - at[1]) < 12; o = solid('flag', b, paint_material('flag', .8, 0, emit=.35 if NIGHT else .15), (.5, .5, 0), size, grain=.02); o.location = (at[0], at[1] - 6, float(H[near].max()) - 3); o.rotation_euler[2] = math.radians(24)
 
-def put_goat(at, X, Y, H, size=2.0):
-    """The wild goats of Seoraksan stand in places like this."""
-    b = Blocks(); coat, shade, dark, horn = ('#fbf6ec', '#d5cbbd'), ('#e4dacb', '#c2b7a7'), ('#6b5f5a', '#544a46'), ('#8d6a4a', '#6f5138')
+POSES = ('graze', 'nibble', 'look', 'chew', 'stare', 'blink')
+def goat(pose):
+    """The wild goats of Seoraksan stand in places like this. Most of the time it eats. Sometimes it looks at you."""
+    b = Blocks(); coat, shade, dark, horn, pink = ('#fbf6ec', '#d5cbbd'), ('#e4dacb', '#c2b7a7'), ('#6b5f5a', '#544a46'), ('#8d6a4a', '#6f5138'), ('#f0b9a8', '#d99d8c'); eye = ('#2b2523', '#2b2523')
     b.fill((0, 9), (-2, 2), (6, 10), coat).fill((1, 8), (-2, 2), (5, 5), shade); b.fill((10, 10), (0, 0), (10, 11), coat)
     for x in (1, 2, 7, 8):
         for y in (-2, 2): b.fill((x, x), (y, y), (1, 5), coat if x in (1, 7) else shade); b.fill((x, x), (y, y), (0, 0), dark)
-    b.fill((-2, 1), (-1, 1), (9, 12), coat).fill((-4, 0), (-2, 2), (11, 14), coat).fill((-7, -5), (-1, 1), (11, 12), coat); b.fill((-7, -7), (-1, 1), (12, 12), dark); b.fill((-5, -4), (0, 0), (8, 10), shade); b.set(-4, 0, 7, shade)
-    for y in (-2, 2): b.fill((-3, -3), (y, y), (13, 13), dark); b.fill((0, 1), (y + (1 if y > 0 else -1), y + (1 if y > 0 else -1)), (12, 12), shade)
-    for y in (-1, 1):
-        for x, z in ((-1, 15), (-1, 16), (0, 16), (0, 17), (1, 17), (1, 18), (2, 18), (3, 18), (3, 17)): b.set(x, y, z, horn)
-    near = np.hypot(X - at[0], Y - at[1]) < 9; o = solid('goat', b, paint_material('goat', .85, 0, emit=.2 if NIGHT else .1), (3, .5, 0), size, grain=.03); o.location = (at[0], at[1] - 4, float(H[near].max()) - 2); o.rotation_euler[2] = math.radians(20)
+    if pose in ('graze', 'nibble'):                   # nose in the grass
+        up = pose == 'nibble'; b.fill((-2, 0), (-1, 1), (6, 9), coat).fill((-4, -2), (-1, 1), (4 + up, 7 + up), coat).fill((-7, -4), (-2, 2), (3 + up, 6 + up), coat).fill((-7, -5), (-1, 1), (0 + up, 2 + up), shade); b.fill((-7, -7), (-1, 1), (0 + up, 0 + up), dark)
+        for y in (-2, 2): b.set(-6, y, 5 + up, eye); b.fill((-4, -3), (y + (y > 0) - (y < 0), y + (y > 0) - (y < 0)), (5 + up, 5 + up), shade)
+        for y in (-1, 1):
+            for x, z in ((-6, 7), (-5, 7), (-5, 8), (-4, 8), (-4, 9), (-3, 9), (-2, 10), (-1, 10)): b.set(x, y, z + up, horn)
+    elif pose in ('look', 'chew'):                    # it watches the shiba
+        b.fill((-2, 1), (-1, 1), (9, 12), coat).fill((-4, 0), (-2, 2), (11, 14), coat).fill((-7, -5), (-1, 1), (12, 13), coat).fill((-7, -5), (-1 - (pose == 'chew'), 1 - (pose == 'chew')), (11, 11), shade); b.fill((-7, -7), (-1, 1), (13, 13), dark); b.fill((-5, -4), (0, 0), (8, 10), shade); b.set(-4, 0, 7, shade)
+        for y in (-2, 2): b.fill((-3, -3), (y, y), (13, 13), eye); b.fill((0, 1), (y + (1 if y > 0 else -1), y + (1 if y > 0 else -1)), (12, 12), shade)
+        for y in (-1, 1):
+            for x, z in ((-1, 15), (-1, 16), (0, 16), (0, 17), (1, 17), (1, 18), (2, 18), (3, 18), (3, 17)): b.set(x, y, z, horn)
+    else: b.fill((-2, 1), (-1, 1), (9, 12), coat)
+    return b
+
+def stare(shut):
+    """Its head, straight into the camera. x = 0 is the middle of its face."""
+    b = Blocks(); coat, shade, dark, horn = ('#fbf6ec', '#d5cbbd'), ('#e4dacb', '#c2b7a7'), ('#6b5f5a', '#544a46'), ('#8d6a4a', '#6f5138')
+    b.fill((-2, 2), (-2, 2), (10, 14), coat).fill((-1, 1), (-4, -3), (9, 11), coat); b.set(0, -4, 11, dark); b.fill((0, 0), (-4, -4), (6, 8), shade)
+    for side in (-1, 1):
+        b.set(2 * side, -2, 13, shade if shut else ('#2b2523', '#2b2523')); b.fill(tuple(sorted((3 * side, 5 * side))), (-1, -1), (12, 12), shade)
+        for x, y, z in ((1, 0, 15), (1, 0, 16), (1, 1, 17), (2, 1, 16), (2, 1, 17), (2, 1, 18), (3, 2, 18), (3, 2, 19)): b.set(x * side, y, z, horn)
+    return b
+
+def put_goat(at, X, Y, H, pose='look', size=2.3):
+    near = np.hypot(X - at[0], Y - at[1]) < 9; turn = math.radians(20); coat = lambda: paint_material('goat', .85, 0, emit=.2 if NIGHT else .1); place = Vector((at[0], at[1] - 4, float(H[near].max()) - 1))
+    body = solid('goat', goat(pose), coat(), (3, .5, 0), size, grain=.03); body.location = place; body.rotation_euler[2] = turn; out = [body]
+    if pose in ('stare', 'blink'):
+        neck = place + Vector((-4.6 * size * math.cos(turn), -4.6 * size * math.sin(turn) - 1, 0)); head = solid('head', stare(pose == 'blink'), coat(), (.5, .5, 0), size, grain=.03); head.location = neck; out.append(head)
+        if NIGHT and pose == 'stare': shine = solid('eyes', Blocks().fill((-2, -2), (-3, -3), (13, 13), '#ffe9a0').fill((2, 2), (-3, -3), (13, 13), '#ffe9a0'), paint_material('eyes', .9, 0, emit=2.2), (.5, .5, 0), size); shine.location = neck; out.append(shine)      # goats' eyes shine in the dark
+    return out
 
 if __name__ == '__main__':
     t0 = time.time(); path, q, spp = sys.argv[1], float(sys.argv[2]), int(sys.argv[3]); what = sys.argv[4] if len(sys.argv) > 4 else 'wide'; reset()
     if NIGHT: world(SKY, .75); sun((-.35, .55, .75), '#cfe0ff', 2.2, 4); sun((.6, -.7, .5), '#8fb4ff', .6, 20)
     else: world([(0, '#fff0d6'), (.2, '#d9ecff'), (.55, '#8cc6f6'), (1, '#4c9bea')], .78); sun((.62, -.52, .6), '#ffe6ba', 3.5, 4)
-    if what == 'bank': bank(); window = BANK
-    else: view = VIEWS[what]; build(view); sea(view['size'][0]); window = (0, 0, *view['size'])
-    print('built', round(time.time() - t0, 1)); camera(*window, q); shoot(path, spp); print('took', round(time.time() - t0, 1))
+    if what == 'bank': bank(); camera(*BANK, q); shoot(path, spp)
+    else:
+        view = VIEWS[what]; X, Y, H = build(view); sea(view['size'][0]); print('built', round(time.time() - t0, 1))
+        if 'goat' not in sys.argv[5:]: camera(0, 0, *view['size'], q); shoot(path, spp)
+        x, y = view['goat']; up = H[np.hypot(X - x, Y - y) < 9].max() * math.cos(math.radians(PITCH)) + y * math.sin(math.radians(PITCH)); window = (round(x) - 34, round(up) - 12, 66, 66); open(path.replace('.png', '-goat.json'), 'w').write(json.dumps(window))
+        for o in list(bpy.context.scene.objects): o.is_holdout = o.type == 'MESH'                       # what stands in front of the goat still hides it
+        for pose in POSES:
+            for o in (goats := put_goat(view['goat'], X, Y, H, pose)): o.is_holdout = False
+            camera(*window, q); shoot(path.replace('.png', f'-goat-{pose}.png'), spp); [bpy.data.objects.remove(o) for o in goats]
+    print('took', round(time.time() - t0, 1))

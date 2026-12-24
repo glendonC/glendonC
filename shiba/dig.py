@@ -90,8 +90,8 @@ if __name__ == '__main__':
     reset(); skull = Skull(view); wall = Rock(view, skull); wide, high = view['size']
     if NIGHT: world([(0, '#4aa39c'), (.5, '#2a7a78'), (1, '#1c5a5e')], 1.15); sun((.42, -.72, .8), '#ffe2b4', 1.6, 10)
     else: world([(0, '#d6fbf8'), (.4, '#9fe2ee'), (1, '#62b6da')], .72); sun((.42, -.72, .8), '#fff4dc', 1.7, 10)
-    parts = skull.build(); light = lantern(view['lantern'], skull.front - 52); bones = bpy.data.collections.new('bones'); [bones.objects.link(o) for o in parts.values()]; x, y = view['lantern'][0], skull.front
-    warm = lamp((x - 60 * skull.way, y - 170, 150), '#ffd09a' if NIGHT else '#ffe2bc', 1.25e6 if NIGHT else 6e5, 60); warm.light_linking.receiver_collection = bones                         # so the bones stand out from the rock
+    parts = skull.build(); light = lantern(view['lantern'], skull.front - 52); bones = bpy.data.collections.new('bones'); [bones.objects.link(o) for o in parts.values()]
+    warm = lamp((skull.tip - 36 * skull.way, skull.front - 170, 150), '#ffd09a' if NIGHT else '#ffe2bc', (1.25e6 if NIGHT else 6e5) * (1 if skull.way > 0 else 1.3), 60); warm.light_linking.receiver_collection = bones                         # so the bones stand out from the rock
     left, right = max(0, skull.x.min() - 40), min(wide, skull.x.max() + 40); left, right = math.floor(left / 2) * 2, math.ceil(right / 2) * 2; region = (left, 0, right - left, high)
     joint, eye = skull.screen(JOINT[0], 0, JOINT[1]), skull.screen(61.5, -15, 66.5); open(f'{path}/dig{tag}.json', 'w').write(json.dumps(dict(region=region, joint=joint, eye=eye, light=light, size=(wide, high), pieces=[[float(f(v[skull.piece == s])) for v in (skull.x, skull.up) for f in (np.min, np.max)] for s in range(1, 6)])))
     print('built', round(time.time() - t0, 1), 'region', region)

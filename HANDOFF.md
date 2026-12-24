@@ -29,7 +29,7 @@ Continue the redesign of my GitHub profile README. Repository `glendonC/glendonC
 - Small changes since then: the blocks sit 30 pixels further left so its paws land on them, the leap off a tall bar is higher so no paw goes through the bar, and the cards show their odd block at different moments.
 
 **A place of its own for each card**
-- Seorak's logo is a mountain, and the name is a real mountain in Korea. Its card is up there: granite spires and a small pavilion above a sea of clouds, low dwarf pines at the edge of the meadow. Height is performance: the green bars climb a bit with every run until one goes wrong and it drops. There is a flag on the summit, and a wild goat already stands on a spire (they do live there). At night a golden moon with the rabbit from the Korean story stands behind the peaks.
+- Seorak's logo is a mountain, and the name is a real mountain in Korea. Its card is up there: granite spires and a small pavilion above a sea of clouds, low dwarf pines at the edge of the meadow. Height is performance: the green bars climb a bit with every run until one goes wrong and it drops. There is a flag on the summit, and a wild goat already stands on a spire (they do live there). It eats, it watches the shiba climb, and on the red bar it stares straight at you. At night a golden moon with the rabbit from the Korean story stands behind the peaks.
 - Salidium's card is a dig deep inside a mountain. There is one idea in it: every step uncovers a bit more until you see the whole thing. A giant T-rex skull is stuck in the rock. Every landing knocks off one more piece (snout, lower jaw, cheek, eye, back of the head), and the chips fall into the water. On the golden bone box the whole skull is free: an eye lights up and the jaw clacks. Then the rock closes again. On a computer the shiba stands nose to nose with it, on a phone it is behind its tail and snaps at it.
 - Nothing is shared between the two except the shiba, the hop and the lettering. Only Seorak has a sky, a moon and clouds. Salidium is teal rock by day and emerald at night, so the two don't look alike at night either.
 - Red on Seorak's card always means a failed run, so nothing else there is a loud red.
@@ -38,6 +38,7 @@ Continue the redesign of my GitHub profile README. Repository `glendonC/glendonC
 **How it works**
 - `shiba/*.py` are Blender scripts (bpy 4.5.18, Python 3.11) that render every piece as a PNG. `shiba/make.sh` renders everything and `shiba/cards.py` builds the SVG cards into `assets/`. The top of `make.sh` says how to install it and how long it takes.
 - `dog.py`, `pose.py`, `hop.py`: the shiba. `boxes.py`: what it lands on. `letters.py`: the names. `peaks.py`, `meadow.py`, `moon.py`: Seorak's place. `rex.py` (the skull, drawn from outlines) and `dig.py` (the rock around it, once for every stage of the dig): Salidium's place. `vox.py`, `ground.py`: shared tools.
+- `peaks.py` also renders every pose of the goat as a small picture of its own, and `goat()` in `cards.py` plays them.
 - The far picture behind the shiba stands still. On Seorak's card the meadow and a cloud bank pass by. On Salidium's card the wall stands still and changes: `cards.py` compares the stages and only stores what is different.
 - GitHub runs no scripts in a README, so everything moves with CSS inside the SVG, and the pictures are embedded as WebP.
 - Every card has four files: day and night, computer and phone. People who turned animations off get a still.
@@ -47,8 +48,8 @@ Continue the redesign of my GitHub profile README. Repository `glendonC/glendonC
 Light and dark, computer and phone width, animations off, Chrome, Firefox and WebKit with GitHub's own header (`default-src 'none'; style-src 'unsafe-inline'; sandbox`), a steady 60 frames a second, valid XML, and GitHub's own rendering of the README on the branch.
 
 **State**
-- The scripts here already make the new version described above (T-rex dig, steady bars, new clouds). `assets/` and the picture descriptions in `README.md` still show the version before it: the same summit, and a dig with a stone gate and a whole skeleton. That one is complete and passed every check, so it is a safe fallback.
-- To finish: run `shiba/make.sh` (it renders for a while), look at every card large, run the checks above, update the two descriptions in `README.md`, commit.
-- What fresh viewers said about the fallback, and why it is being replaced: the gate looked like a doghouse, the dig was cluttered, both cards were navy at night, the clouds looked like boulders, the bars climbed and dropped for no reason.
+- Saved on this branch and complete: the README and all eight cards, exactly as described above. Checked: valid files, readable words, three browsers, 60 frames a second, animations off.
+- What fresh viewers said about the version before (commit `83c0355`): the stone gate looked like a doghouse, the dig was cluttered, both cards were navy at night, the clouds looked like boulders, the bars climbed and dropped for no reason. This version answers each of those.
 - Still true, and my decision: neither card says what I actually get (a command line tool, a library, a website?). A visitor would click Seorak and hesitate at Salidium.
+- Not tried: Safari itself and a real phone (WebKit's engine was).
 - Waiting for my yes: putting it on `main`. Delete this file first.

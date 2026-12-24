@@ -37,6 +37,10 @@ def load(O, name, k=1):
         a, b = (np.asarray(i, float) for i in (ImageEnhance.Brightness(im).enhance(1.22), Image.open(O.parent / 'day' / f'{name}.png').convert('RGBA'))); a = a.copy(); a[..., :3] = a[..., :3] * .5 + b[..., :3] * (.37, .395, .46); im = Image.fromarray(a.clip(0, 255).round().astype(np.uint8), 'RGBA')
     return im if k == 1 else im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
 
+def brighter(im, by=.105):
+    """Lifts the middle tones. Dark stays dark and white stays white."""
+    a = np.asarray(im, float).copy(); c = a[..., :3] / 255; a[..., :3] = 255 * (c + by * np.sin(np.pi * c) ** 1.5); return Image.fromarray(a.clip(0, 255).round().astype(np.uint8), 'RGBA')
+
 def wrap(im, px):
     """Adds a bit of the other end to both ends, so two copies side by side show no seam."""
     a = np.asarray(im); return Image.fromarray(np.concatenate([a[:, -px:], a, a[:, :px]], 1))
@@ -150,6 +154,13 @@ def flight(start, end, top): return lambda s: start + (end - start) * s + 4 * to
 RUNS = [(102, 1), (112, 1), (121, 1), (60, 0), (71, 1), (81, 1), (92, 1)]     # how high each bar goes, and whether the run went well: a bit better every time, until one goes wrong
 PAD, UP = 12, .42                                                         # an empty spot is this high; a bar takes this long to rise
 
+def goat(O, name, base):
+    """It stands on a rock and eats. It watches the shiba climb, and when a run goes wrong it looks straight at you."""
+    frames, spots = reel([load(O, f'{name}-goat-{p}') for p in GOAT], 'goat', json.loads((O / f'{name}-goat.json').read_text()), 3, 84); bad = next((i for i, (_, good) in enumerate(RUNS) if not good), None); eat = lambda a, b: [(t, p) for i, t in enumerate(np.arange(a, b, .37)) for p in [('graze', 'nibble', 'graze', 'graze', 'nibble')[i % 5]]]
+    acts = eat(0, LOOP) if bad is None else eat(0, (t := bad * HOP) - 1.6) + [(t - 1.5, 'look'), (t - 1.1, 'chew'), (t - .9, 'look'), (t - .7, 'chew'), (t - .5, 'look'), (t + .3, 'stare'), (t + 1.3, 'blink'), (t + 1.42, 'stare'), (t + 2.1, 'look')] + eat(t + 2.4, LOOP)
+    now = [p for t, p in acts if t <= STILL][-1]; x, y = spots[GOAT.index(now)]; return f'<g transform="translate(0 {n(base)})">' + frames.replace('<g class="goat">', f'<g class="goat" transform="translate({n(x)} {n(y)})">') + '</g>', play('goat', spots, [(t, GOAT.index(p)) for t, p in acts], LOOP)
+GOAT = ('graze', 'nibble', 'look', 'chew', 'stare', 'blink')
+
 def stars(wide, low, keep, moon, seed=12):
     """No stars behind the name (keep is the box around it), and none close to the moon."""
     rng = np.random.default_rng(seed); out = ''
@@ -161,7 +172,7 @@ STAR = '.star{fill:#fff;opacity:.85;animation:star 6s ease-in-out infinite}@keyf
 
 def climb(O, v, card, night):
     W, H = v['w'], v['h']; phone = W < 600; feet = H - (52 if phone else 46); trip = Trip((352 if phone else 540) - SET, W); base = feet - 34
-    im = load(O, 'peaks-tall' if phone else 'peaks'); high = im.height * W / im.width; mountain = image(im, 'peaks', 0, base - high, W, high, 82)
+    im = load(O, 'peaks-tall' if phone else 'peaks'); high = im.height * W / im.width; mountain = image(im, 'peaks', 0, base - high, W, high, 82); beast, chews = goat(O, 'peaks-tall' if phone else 'peaks', base)
     bank = image(wrap(load(O, 'bank'), 6), 'bank', -3, base - 62, 1206, 74, 76); grass = image(wrap(load(O, 'meadow'), 6), 'meadow', -3, feet - 190, 1206, 252, 66)
     # the bars. They come up out of the grass, so the part below it is cut off.
     a, b, c = [(x * math.cos(SLANT) - y * math.sin(SLANT), -(x * math.sin(SLANT) + y * math.cos(SLANT)) * math.sin(PITCH)) for x, y in ((-52.7, 37.2), (-52.7, -37.2), (52.7, -37.2))]
@@ -182,11 +193,11 @@ def climb(O, v, card, night):
     pup, more = dog(O, path, moods)
     if night: mx, my, k = v['moon']; mountain = f'<circle cx="{mx}" cy="{my}" r="{n(210 * k)}" fill="url(#halo)"/>' + image(load(O, 'moon'), 'moon', mx - 92 * k, my - 92 * k, 184 * k, 184 * k, 82) + mountain
     sky = [(0, '#0a1740'), (.45, '#1d4384'), (.8, '#5b8fc4')] if night else [(0, '#1769d3'), (.38, '#338ae6'), (.63, '#93cef8'), (.84, '#fdf0d9')]
-    style = (trip.passing() + css + more + (STAR if night else '') + f'.bank{{animation:bank 110s linear infinite}}@keyframes bank{{to{{transform:translateX(-1200px)}}}}'
+    style = (trip.passing() + css + more + chews + (STAR if night else '') + f'.bank{{animation:bank 110s linear infinite}}@keyframes bank{{to{{transform:translateX(-1200px)}}}}'
              + f'.grass{{animation:grass {1200 / PACE:.3f}s linear infinite}}@keyframes grass{{to{{transform:translateX(-1200px)}}}}')
     defs = (down('sky', *sky) + (f'<radialGradient id="halo">{stops((0, "#ffe9b5", .7), (.42, "#ffe2a6", .42), (.56, "#a9c4ff", .2), (1, "#7ea6ff", 0))}</radialGradient>' if night else '') + ground + f'<g id="bank">{bank}</g><g id="grass">{grass}</g>'
             + ''.join(f'<g id="{i}">{still(load(O, f), i, box, 82)}</g>' for i, f, box in (('good', 'bar-good', BAR), ('bad', 'bar-bad', BAR), ('pad', 'bar-pad', BAR), ('tuft', 'tuft', TUFT))))
-    body = (f'<path fill="url(#sky)" d="M0 0H{W}V{base}H0z"/>' + (stars(W, base - 150, (v['sign'][0] - 14, v['sign'][1] - 66, v['sign'][0] + 214, v['sign'][1] + 42), v['moon']) if night else '') + mountain + '<g class="bank"><use href="#bank"/><use href="#bank" x="1200"/></g>'
+    body = (f'<path fill="url(#sky)" d="M0 0H{W}V{base}H0z"/>' + (stars(W, base - 150, (v['sign'][0] - 14, v['sign'][1] - 66, v['sign'][0] + 214, v['sign'][1] + 42), v['moon']) if night else '') + mountain + beast + '<g class="bank"><use href="#bank"/><use href="#bank" x="1200"/></g>'
             + f'<g class="grass" transform="translate({n(-((PACE * STILL) % 1200))} 0)"><use href="#grass"/><use href="#grass" x="1200"/></g>{bars}<g transform="translate({trip.x + SET} {feet})">{pup}</g>' + sign(O, v, card, '#0a1d44' if night else '#174a86'))
     return page(v, style, defs, body)
 
@@ -198,22 +209,22 @@ CHIPS = [(-34, -20, 19, .0), (-20, 14, 13, .05), (-8, -34, 23, .02), (4, 6, 12, 
 
 def dig(O, v, night, line):
     """The wall with the skull in it. Returns what to define, how it moves, and the wall itself, which is drawn twice: once as it is and once as a reflection."""
-    W = v['w']; name = 'dig-tall' if W < 600 else 'dig'; at = json.loads((O / f'{name}.json').read_text()); ims = [load(O, f'{name}-{i}') for i in range(9)]; k = ims[0].width / W; high = ims[0].height / k; x0 = at['region'][0]
-    full = ims[0]; before = [full.crop((round(x0 * k), 0, round(x0 * k) + ims[1].width, full.height))] + ims[1:6]; defs, css, wall = image(full, 'wall', 0, line - high, W, high, 82), '', ''
+    W = v['w']; name = 'dig-tall' if W < 600 else 'dig'; at = json.loads((O / f'{name}.json').read_text()); ims = [load(O, f'{name}-{i}') if night else brighter(load(O, f'{name}-{i}')) for i in range(9)]; k = ims[0].width / W; high = ims[0].height / k; x0 = at['region'][0]
+    full = ims[0]; before = [full.crop((round(x0 * k), 0, round(x0 * k) + ims[1].width, full.height))] + ims[1:6]; css = wall = ''
     def piece(id_, im, quality=82):                   # only as big as it needs to be
         a, b, c, d = trim([im], k); return f'<g id="{id_}">{image(im.crop((a, b, c, d)), id_, x0 + a / k, line - high + b / k, (c - a) / k, (d - b) / k, quality)}</g>'
-    out = f'<g id="wall">{defs}</g>'; close = (SHUT + 1) * HOP - .95
+    out = f'<g id="wall">{image(full, "wall", 0, line - high, W, high, 82)}</g>'; close = (SHUT + 1) * HOP - .95
     for i in range(1, 6):                             # every landing takes off one more piece. At the end they come back, the last one first.
         on, off = (i - 1) * HOP + .05, close + (5 - i) * .09; out += piece(f'p{i}', changed(before[i], before[i - 1])); wall += f'<g class="p{i}"><use href="#p{i}"/></g>'
-        css += f'.p{i}{{animation:p{i} {LOOP:g}s step-end infinite}}@keyframes p{i}{{0%{{opacity:{1 if on <= .05 else 0}}}{100 * on / LOOP:.2f}%{{opacity:1}}{100 * off / LOOP:.2f}%{{opacity:0}}}}' if on > .05 else f'.p{i}{{animation:p{i} {LOOP:g}s step-end infinite}}@keyframes p{i}{{0%{{opacity:0}}{100 * on / LOOP:.2f}%{{opacity:1}}{100 * off / LOOP:.2f}%{{opacity:0}}}}'
+        css += f'.p{i}{{animation:p{i} {LOOP:g}s step-end infinite}}@keyframes p{i}{{0%{{opacity:0}}{100 * on / LOOP:.2f}%{{opacity:1}}{100 * off / LOOP:.2f}%{{opacity:0}}}}'
     # the whole skull: the lower jaw is a piece of its own now, so it can clack
     free = FREE * HOP + .3; side = 1 if at['joint'][0] > W / 2 else -1; jx, jy = at['joint'][0], line - at['joint'][1]; turn = lambda a: f'transform:rotate({-side * a:.1f}deg)'      # above 0 is open
     def clack(t, big=1, slow=0): return [(t, turn(0)), (t + .15 + slow, turn(9 * big)), (t + .19 + 1.6 * slow, turn(9 * big)), (t + .26 + 1.6 * slow, turn(-5)), (t + .31 + 1.6 * slow, turn(-3.4)), (t + .36 + 1.6 * slow, turn(-5))]
     snaps = [((FREE + i) * HOP + STAND - .39, 1.25, .12) for i in (0, 1)] if side < 0 else [(free + .12, 1, 0), (free + .52, .8, 0), ((FREE + 1) * HOP + .12, 1, 0)]      # on a phone it stands behind the shiba, and snaps at its tail just when it jumps
     css += keys('jaw', LOOP, [(0, turn(0))] + [q for i, (t, big, slow) in enumerate(snaps) for q in clack(t, big, slow) + ([] if i + 1 < len(snaps) and snaps[i + 1][0] < t + .7 else [(t + .62 + 1.6 * slow, turn(0))])] + [(LOOP, turn(0))]) + f'.jaw{{transform-origin:{n(jx)}px {n(jy)}px}}'
     css += f'.free{{animation:free {LOOP:g}s step-end infinite}}@keyframes free{{0%{{opacity:0}}{100 * free / LOOP:.2f}%{{opacity:1}}{100 * close / LOOP:.2f}%{{opacity:0}}}}'
-    teeth = ims[8].crop((0, 0, ims[8].width, ims[8].height)); low = np.asarray(teeth).copy(); low[:round((high - at['joint'][1] - 6) * k)] = 0; out += piece('gap', changed(ims[6], ims[5])) + piece('low', ims[7]) + piece('up', Image.fromarray(low))
-    wall += '<g class="free"><use href="#gap"/><g class="jaw"><use href="#low"/></g><use href="#up"/></g>'
+    cheek = np.asarray(ims[8]).copy(); cheek[:round((high - at['joint'][1] - 6) * k)] = 0; out += piece('gap', changed(ims[6], ims[5])) + piece('low', ims[7]) + piece('cheek', Image.fromarray(cheek))          # the cheek is in front of the end of the lower jaw
+    wall += '<g class="free"><use href="#gap"/><g class="jaw"><use href="#low"/></g><use href="#cheek"/></g>'
     # somebody is looking at you
     ex, ey = at['eye'][0], line - at['eye'][1]; css += keys('eye', LOOP, [(0, 'opacity:0;transform:none'), (free - .02, 'opacity:0;transform:none'), (free, f'opacity:1;transform:none')] + [(free + .1, 'opacity:1;transform:none'), (free + 1.05, 'opacity:1;transform:none'), (free + 1.1, 'opacity:1;transform:scaleY(.1)'), (free + 1.16, 'opacity:1;transform:none'), (close - .22, 'opacity:1;transform:none'), (close - .16, 'opacity:1;transform:scaleY(.1)'), (close - .1, 'opacity:0;transform:scaleY(.1)'), (LOOP, 'opacity:0;transform:none')])
     wall += f'<g transform="translate({n(ex - 2 * side)} {n(ey)})"><g class="eye"><circle r="20" fill="url(#glow)" opacity=".8"/><path fill="#ffc53d" d="M-4.5-6h9v12h-9z"/><path fill="#fff6d8" d="M{-4.5 if side > 0 else .5}-6h4v5h-4z"/></g></g>'
@@ -226,11 +237,13 @@ def dig(O, v, night, line):
         css += keys(f'c{i}', HOP, [(0, 'opacity:0')] + [(points[0][0] - .001, 'opacity:0')] + points + [(points[-1][0] + .06, 'opacity:0'), (HOP, 'opacity:0')]); bits += f'<g class="c{i}" opacity="0"><use href="#chip" transform="scale({big * .62:.1f})"/></g>'
     spots = [((a + b) / 2, line - (c + d) / 2) for a, b, c, d in at['pieces']]; css += f'.bits{{animation:bits {LOOP:g}s step-end infinite}}@keyframes bits{{' + ''.join(f'{100 * i * HOP / LOOP:.2f}%{{opacity:1;{shift(*p)}}}' for i, p in enumerate(spots)) + f'{100 * (5 * HOP - .02) / LOOP:.2f}%{{opacity:0}}}}'
     out += f'<radialGradient id="glow">{stops((0, "#ffd98a", .75), (.45, "#ffc25a", .28), (1, "#ffb347", 0))}</radialGradient>'
+    if not night:                                     # some daylight falls in from above
+        out += f'<radialGradient id="day">{stops((0, "#e6fff4", .5), (.4, "#c9fff0", .24), (1, "#b5fff0", 0))}</radialGradient>'; wall += f'<ellipse cx="{n(W * .52)}" cy="-30" rx="{n(W * .46)}" ry="{n(line * .95)}" fill="url(#day)"/>'
     lights = f'<circle class="lamp" cx="{lx}" cy="{n(line - ly)}" r="{74 if night else 54}" fill="url(#glow)"/>'; css += '.lamp{opacity:.8;animation:lamp 3.7s ease-in-out infinite}@keyframes lamp{0%,100%{opacity:.8}18%{opacity:.68}26%{opacity:.86}55%{opacity:.72}71%{opacity:.88}}'
     return out, css, f'<use href="#wall"/>{wall}', f'<g clip-path="url(#over)"><g class="bits" transform="translate({n(spots[2][0])} {n(spots[2][1])})">{bits}</g></g>{lights}'
 
 def trail(O, v, card, night):
-    W, H = v['w'], v['h']; phone = W < 600; water = H - (96 if phone else 66); line = water - (96 if phone else 70); trip = Trip((352 if phone else 540) - SET, W); steps_ = [(icon, tall * 6.2 * math.cos(PITCH)) for icon, tall in STEPS]
+    W, H = v['w'], v['h']; phone = W < 600; water = H - (96 if phone else 66); line = water - (96 if phone else 70); trip = Trip((352 if phone else 520) - SET, W); steps_ = [(icon, tall * 6.2 * math.cos(PITCH)) for icon, tall in STEPS]
     css, spots = '', ''; seen = trip.early - .1; dots = [(j + 1) / 8 for j in range(7)]; hop_top = 24
     pop = [(0, 'opacity:0;transform:scale(.2)'), (seen, 'opacity:0;transform:scale(.2)'), (seen + .03, 'opacity:1;transform:scale(.55)')] + [(seen + .03 + .33 * p, f'opacity:1;transform:scale({.55 + .45 * spring(p, 2.6):.3f})') for p in (.2, .4, .6, .8, 1)] + [(LOOP, 'opacity:1;transform:none')]
     css += keys('pop', LOOP, pop)
