@@ -1,69 +1,120 @@
-// Things around the dog: block letters, coins, paper, a stick.
+// Everything that isn't the dog: letters, speech bubbles, a desk, and the parts of a chart and a diagram.
 import { Blocks } from './blocks.mjs';
-import { hash } from './land.mjs';
 
 const TYPE = {
   A: '.#####. ####### ##...## ##...## ####### ####### ##...## ##...## ##...##',
   D: '######. ####### ##...## ##...## ##...## ##...## ##...## ####### ######.',
   E: '####### ####### ##..... ######. ######. ##..... ##..... ####### #######',
+  F: '####### ####### ##..... ######. ######. ##..... ##..... ##..... ##.....',
+  G: '.#####. ####### ##...## ##..... ##.#### ##.#### ##...## ####### .#####.',
   I: '## ## ## ## ## ## ## ## ##',
   K: '##..### ##.###. #####.. ####... ####... #####.. ##.###. ##..### ##...##',
   L: '##.... ##.... ##.... ##.... ##.... ##.... ##.... ###### ######',
   M: '##.....## ###...### ####.#### ######### ##.###.## ##..#..## ##.....## ##.....## ##.....##',
-  O: '.#####. ####### ##...## ##...## ##...## ##...## ##...## ####### .#####.',
+  N: '##...## ###..## ####.## ####.## ##.#### ##.#### ##..### ##...## ##...##',
+  O: '..###.. .#####. ##...## ##...## ##...## ##...## ##...## .#####. ..###..',
   R: '######. ####### ##...## ##...## ####### ######. ##.###. ##..### ##...##',
   S: '.#####. ####### ##...## ####... .#####. ...#### ##...## ####### .#####.',
+  T: '######## ######## ...##... ...##... ...##... ...##... ...##... ...##... ...##...',
   U: '##...## ##...## ##...## ##...## ##...## ##...## ##...## ####### .#####.',
-  Z: '####### ####### ....### ...###. ..###.. .###... ###.... ####### #######',
+  X: '##...## ##...## .##.##. ..###.. ..###.. ..###.. .##.##. ##...## ##...##',
+  Y: '##....## ##....## .##..##. ..####.. ...##... ...##... ...##... ...##... ...##...',
+  '?': '.#####. ####### ##...## ....### ...###. ...##.. ....... ...##.. ...##..',
+  '!': '## ## ## ## ## ## .. ## ##',
+  '.': '... ... ... ### ### ### ... ... ...',
+  ' ': '... ... ... ... ... ... ... ... ...',
 };
+const rows = str => Array.from({ length: 9 }, (_, r) => [...str].map(ch => TYPE[ch].split(' ')[r] || '...').join('.'));
+
+/** Paint the side that faces us in one color and the rest in another. */
+const front = (color, rest) => n => (n[1] < 0 ? color : rest);
+
 /** A word as standing block letters, nine blocks tall. */
-export function word(str, front, side) {
-  const rows = Array.from({ length: 9 }, (_, r) => [...str].map(ch => TYPE[ch].split(' ')[r]).join('.'));
-  return new Blocks(rows[0].length, 3, 9).paint((x, y, z) => (rows[8 - z][x] === '#' ? n => (n[1] < 0 ? front : side) : undefined));
+export function word(str, face, side) {
+  const lines = rows(str);
+  return new Blocks(lines[0].length, 3, 9).paint((x, y, z) => (lines[8 - z][x] === '#' ? front(face, side) : undefined));
 }
 
-const GOLD = { top: '#ffd65c', ring: '#f2a81d', edge: ['#e99a12', '#ffc533'] };
-/** Coins at x, y. Each one is a dark block and a light one, so they can be counted. */
-const pile = (m, x, y, coins) => {
-  for (let z = 0; z < coins * 2; z++) {
-    const cx = x + (hash(z >> 1, x, 5) > 0.7 ? 1 : 0); // nobody stacks coins perfectly
-    m.paint((i, j, k) => {
-      const r = Math.hypot(i + 0.5 - cx, j + 0.5 - y);
-      if (k === z && r <= 5.4) return n => (n[2] > 0 ? (r > 3 && r < 4.2 ? GOLD.ring : GOLD.top) : GOLD.edge[z % 2]);
-    });
-  }
-  return m;
-};
-export const coin = () => pile(new Blocks(13, 12, 2), 6, 6, 1);
-export const stacks = list => list.reduce((m, [x, y, coins]) => pile(m, x, y, coins), new Blocks(48, 33, 40));
-
-const PAPER = '#ffffff', PRINT = '#7f95ad';
-const printed = dark => (dark ? n => (n[2] > 0 ? PRINT : PAPER) : PAPER);
-/** A long strip of transcript on the floor. bend(x) makes it wander, lift(x) makes it ripple. */
-export function strip({ long, bend, lift }) {
-  const m = new Blocks(long, 40, 5);
-  for (let x = 0; x < long; x++) for (let j = 0; j < 11; j++) {
-    const z = Math.max(0, Math.round(lift(x)));
-    const line = j % 2 === 1 && x % 26 > 1 && x % 26 < 8 + 17 * hash(j, (x / 26) | 0, 3);
-    for (let k = 0; k <= z; k++) m.set(x, Math.round(12 + bend(x)) + j, k, printed(line && k === z));
-  }
-  return m;
+/** A speech bubble. Its tail starts `tail` blocks from the left. */
+export function bubble(str, { paper, edge, ink, tail = 5 }) {
+  const lines = rows(str), w = lines[0].length + 10, h = 17, drop = 5;
+  return new Blocks(w, 3, h + drop).paint((x, y, z) => {
+    const up = z - drop;
+    if (up < 0) return x >= tail && x < tail + drop + up + 1 ? front(paper, edge) : undefined;
+    const [a, b] = [Math.min(x, w - 1 - x), Math.min(up, h - 1 - up)];
+    if (a + b < 2) return undefined; // rounded corners
+    return front(y === 0 && lines[12 - up]?.[x - 5] === '#' ? ink : paper, edge);
+  });
 }
-/** A torn bit of a page. */
-export const scrap = seed => new Blocks(9, 7, 1).paint((x, y) => (Math.hypot(x - 4, (y - 3) * 1.3) + hash(x, y, seed) * 1.6 < 4.6 ? printed(y % 2 && x > 1 && x < 7) : undefined));
 
-/** Put something in the dog's mouth. Adds ROOM blocks on both sides of the head to fit it. */
-export const ROOM = 10;
-const holding = fill => h => {
-  const m = new Blocks(h.w + ROOM * 2, h.d, h.h);
-  h.each((x, y, z, color) => color && m.set(x + ROOM, y, z, color));
-  fill(m);
-  return m;
+/** Small pictures for the front of a box. One letter per block, see INK. */
+const ICONS = {
+  prompt: ['##.......', '.##......', '..##.....', '...##....', '..##.....', '.##......', '##...####'],
+  code: ['...#.....#.#...', '..##....##.##..', '.##....##...##.', '##.....#.....##', '.##...##....##.', '..##.##....##..', '...#.#.....#...'],
+  bone: ['.##.....##.', '####...####', '###########', '.#########.', '###########', '####...####', '.##.....##.'],
+  say: ['.#########.', '###########', '##.##.##.##', '###########', '.#########.', '..###......', '..#........'],
+  check: ['........##', '.......###', '......###.', '##...###..', '###.###...', '.#####....', '..###.....'],
+  cross: ['##...##', '###.###', '.#####.', '..###..', '.#####.', '###.###', '##...##'],
 };
-export const withStick = holding(m => {
-  for (let x = 3; x < 45; x++) for (const y of [1, 2, 3]) for (const z of [2, 3]) m.set(x, y, z, z === 3 ? '#9c6238' : '#82512f');
-  for (const [x, z] of [[41, 4], [42, 5], [43, 5], [42, 6], [43, 6], [44, 6]]) m.set(x, 2, z, '#58b67c');
+
+/** A box in a diagram, or a bar in a chart: `w` wide, `h` tall, with an icon near the top of its front. */
+export function box(w, d, h, { face, side, rim, icon, ink }) {
+  const art = ICONS[icon], [iw, ih] = art ? [art[0].length, art.length] : [0, 0];
+  const [left, top] = [Math.floor((w - iw) / 2), Math.max(1, Math.min(3, Math.floor((h - ih) / 2)))];
+  return new Blocks(w, d, h).paint((x, y, z) => {
+    if (Math.min(x, w - 1 - x) + Math.min(y, d - 1 - y) < 1) return undefined;
+    const edge = rim && (z === 0 || z === h - 1 || x < 1 || x > w - 2);
+    const mark = art?.[h - 1 - z - top]?.[x - left] === '#';
+    return n => (n[1] < 0 ? (mark ? ink : edge ? rim : face) : n[2] > 0 ? rim ?? side : side);
+  });
+}
+
+/** What the dog was really doing: two round knobs at each end of a shaft. */
+export const bone = (face, side) => new Blocks(37, 5, 13).paint((x, y, z) => {
+  const [a, b] = [Math.abs(x - 18), Math.abs(z - 6)];
+  return Math.hypot(a - 15, b - 3.4) < 3.2 || (b < 2 && a < 14) ? front(face, side) : undefined;
 });
-export const withPaper = holding(m => {
-  for (let x = 27; x < 35; x++) for (let z = 0; z < 3; z++) m.set(x, 1, z, z === 1 && x > 27 && x < 34 ? PRINT : PAPER);
+
+/** An arrow from one box to the next, `long` blocks across. It bends when the next box is higher or lower. */
+export function link(long, rise, face, side) {
+  const mid = Math.floor(long / 2) - (rise < 0 ? 0 : 2), tall = Math.abs(rise) + 5, [from, to] = rise < 0 ? [tall - 3, 2] : [2, tall - 3];
+  return new Blocks(long, 2, tall).paint((x, y, z) => {
+    const line = (z === from && x <= mid) || (z === to && x >= mid && x < long - 1) || (x === mid && z >= Math.min(from, to) && z <= Math.max(from, to));
+    const tip = Math.abs(z - to) <= long - 1 - x && x >= long - 3;
+    return line || tip ? front(face, side) : undefined;
+  });
+}
+
+/** Whoever is asking. Looks along +y and points the same way. */
+export const YOU = [8, 6, 0];
+export function you({ hair, skin, top, shade, jeans, shoes, ink }) {
+  const m = new Blocks(18, 24, 38);
+  for (const x of [4, 9]) m.fill([x, x + 3], [4, 9], [0, 1], shoes).fill([x, x + 3], [4, 7], [2, 11], jeans);
+  m.fill([3, 13], [3, 8], [12, 22], top).fill([4, 12], [3, 8], [23, 23], top); // hoodie
+  m.fill([3, 13], [3, 8], [12, 12], shade).fill([5, 11], [1, 2], [19, 22], shade).fill([5, 11], [8, 8], [13, 15], shade); // hem, hood and pocket
+  m.fill([0, 2], [4, 7], [13, 22], top).fill([0, 2], [4, 7], [11, 12], skin); // left arm
+  for (let i = 0; i < 13; i++) m.fill([14, 16], [5 + i, 7 + i], [16, 19].map(z => z + (i >> 1)), i < 10 ? top : skin); // right arm, pointing up at the dog
+  m.fill([15, 16], [20, 22], [24, 25], skin);
+  m.fill([3, 13], [1, 11], [24, 35], skin); // head
+  m.fill([3, 13], [1, 11], [33, 36], hair).fill([3, 13], [1, 5], [27, 33], hair).fill([4, 12], [1, 3], [25, 27], hair).fill([3, 13], [6, 7], [30, 33], hair); // hair
+  m.fill([4, 13], [12, 12], [33, 35], hair).fill([5, 12], [2, 9], [37, 37], hair);
+  for (const x of [2, 14]) m.fill([x, x], [6, 7], [27, 29], skin); // ears
+  for (const x of [5, 10]) m.fill([x, x + 1], [11, 11], [28, 30], n => (n[1] > 0 ? ink : skin)); // eyes
+  m.fill([7, 9], [12, 12], [27, 28], skin).fill([6, 10], [11, 11], [25, 26], n => (n[1] > 0 ? ink : skin)); // nose, and a mouth mid-word
+  for (const x of [3, 13]) for (const y of [1, 11]) for (const z of [24, 36]) m.set(x, y, z, null);
+  return m;
+}
+
+/** The dog's desk. */
+export const DESK = { w: 52, d: 15, h: 16 };
+export const desk = ({ top, wood, trim }) => new Blocks(DESK.w, DESK.d, DESK.h).paint((x, y, z) => {
+  if (z >= DESK.h - 2) return n => (n[2] > 0 ? top : trim);
+  if (y > 1 && y < 5 && x > 1 && x < DESK.w - 2) return wood;
+});
+
+const PAW = ['..#.#..', '#.#.#.#', '#.....#', '..###..', '.#####.', '.#####.'];
+/** A very small laptop, seen from behind. */
+export const laptop = ({ shell, dark, sticker }) => new Blocks(17, 9, 12).paint((x, y, z) => {
+  if (z === 0) return dark;
+  if (y < 1 && Math.min(x, 16 - x) + (11 - z) > 0) return front(PAW[8 - z]?.[x - 5] === '#' ? sticker : shell, dark);
 });

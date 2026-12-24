@@ -11,6 +11,8 @@ export class Blocks {
   get(x, y, z) { return x < 0 || y < 0 || z < 0 || x >= this.w || y >= this.d || z >= this.h ? null : this.cells[x + this.w * (y + this.d * z)]; }
   set(x, y, z, c) { if (x >= 0 && y >= 0 && z >= 0 && x < this.w && y < this.d && z < this.h) this.cells[x + this.w * (y + this.d * z)] = c; return this; }
   each(fn) { for (let z = 0; z < this.h; z++) for (let y = 0; y < this.d; y++) for (let x = 0; x < this.w; x++) fn(x, y, z, this.get(x, y, z)); return this; }
+  /** Fill a box. Each range is [first, last]. */
+  fill(xs, ys, zs, c) { for (let x = xs[0]; x <= xs[1]; x++) for (let y = ys[0]; y <= ys[1]; y++) for (let z = zs[0]; z <= zs[1]; z++) this.set(x, y, z, c); return this; }
   /** Set every cell for which pick returns a color. Return null to carve, undefined to leave alone. */
   paint(pick) { return this.each((x, y, z, c) => { const v = pick(x, y, z, c); if (v !== undefined) this.set(x, y, z, v); }); }
 }
@@ -105,7 +107,7 @@ export function draw(m, { size, spin = turn(), pivot = [m.w / 2, m.d / 2, 0], li
       const facing = Math.max(0, dot(n, sun));
       const lit = facing ? Math.round(shades / 2 * cone.filter(c => !blocked(mid, c, 1.2, 60)).length / SOFT) / (shades / 2) : 0;
       const open = DOME.filter(([a, b, c]) => !blocked(mid, [0, 1, 2].map(i => a * u[i] + b * v[i] + c * n[i]), 0, reach)).length / DOME.length;
-      const nook = Math.round(shades * open ** light.corner) / shades;
+      const nook = Math.max(0.3, Math.round(shades * open ** light.corner) / shades); // never quite black
       const over = 0.5 + 0.5 * dot(n, up);
       const ink = hexOf(rgb(color).map((c, i) => c * (key[i] * light.keyPower * facing * lit + sky[i] * light.skyPower * nook * (0.45 + 0.55 * over) + bounce[i] * light.bouncePower * nook * (1 - over))));
       const q = [spot(0, 0, 0), spot(1, 0, 0), spot(1, 1, 0), spot(0, 1, 0)].map(at);

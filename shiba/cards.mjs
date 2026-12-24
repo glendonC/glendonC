@@ -1,99 +1,157 @@
-// The two project cards. The dog is the coding agent. To change the words, edit `lines`.
+// The two project cards. In both, the dog acts and the tool draws it.
+// They hold still while the top picture sets up the joke. When you ask REALLY?, they answer:
+// this run went badly, because the dog got distracted and said it was done anyway.
+// To change the words, edit `lines`, `note` and `remark`.
+import { DOUBT, LOOP } from './agent.mjs';
 import { draw, place, turn } from './blocks.mjs';
-import { NECK, SIT, TAIL, head, isEye, sitting, tail } from './dog.mjs';
-import { studio, day } from './light.mjs';
-import { ROOM, coin, scrap, stacks, strip, withPaper, withStick, word } from './props.mjs';
-import { STILL, at, during, el, except, g, play, stops, text } from './svg.mjs';
+import { PUP, pup } from './dog.mjs';
+import { box, link, word } from './props.mjs';
+import { STILL, at, during, el, except, g, hidden, jump, lift, n, play, pop, stops, text, wait } from './svg.mjs';
 
 export const [WIDE, HIGH, MARGIN, CORNER] = [408, 250, 4, 16];
-const DOG = 4; // size of the dog's blocks
-const LOOP = 9; // seconds
+const S = 3.6; // size of a block
+const YAW = 14; // the charts are turned a little, so they show some depth
+const PITCH = 20;
 
-const flat = (model, light, size, yaw, pivot) => draw(model, { size, spin: turn({ yaw }), pivot, light, shades: 4 });
-const shadow = (x, y, rx, ry) => el('ellipse', { cx: x, cy: y, rx, ry, fill: 'url(#shadow)' });
+const GREEN = { face: '#35b977', side: '#2a9a62', rim: '#5bd698', ink: '#ffffff' };
+const RED = { face: '#ee5a42', side: '#c8432e', rim: '#ff8268', ink: '#ffffff' };
+const TREAT = { face: '#f5a623', side: '#d58410', rim: '#ffc65c', ink: '#ffffff' };
+const WHITE = { face: '#ffffff', side: '#d3e0ee', rim: '#eef4fb' };
+const EMPTY = { face: '#a9d4f7', side: '#8dc0ea', rim: '#c6e4fb' };
 
-/** The sitting dog: a tail, a body, and whatever goes on the neck. */
-function dog(light, yaw, ...heads) {
-  const spot = place({ size: DOG, spin: turn({ yaw }), pivot: SIT.middle, light });
-  return [
-    at(...spot(SIT.rump), g('tail', draw(tail(), { size: DOG * 0.85, spin: turn({ yaw: yaw + 165 }), pivot: TAIL, light }))),
-    flat(sitting(), light, DOG, yaw, SIT.middle),
-    at(...spot(SIT.neck), heads),
+/** Where the block at p lands, on a floor that starts at x, y. */
+const floor = (x, y) => p => { const [a, b] = place({ size: S, spin: turn({ yaw: YAW }), pivot: [0, 0, 0], light: { pitch: PITCH } })(p); return [x + a, y + b]; };
+const from = (a, b) => [b[0] - a[0], b[1] - a[1]];
+const model = (m, light, pivot = [0, 0, 0], yaw = YAW) => draw(m, { size: S, spin: turn({ yaw }), pivot, light, shades: 4 });
+
+const LEAVE = DOUBT + 0.2, RESET = LEAVE + 0.4, START = RESET + 1; // the dog hops off, the picture clears, and it lands on the first step
+/** A small remark, one or more short lines, centered on x. */
+const remark = (lines, x, y) => g('note', lines.map((str, i) => text(str, { x, y: y + i * 15, size: 14.5, middle: true, fill: '#ffffff' })));
+
+/** The dog. It runs with its eyes open, turns to us when it stops, and ends in the given mood. */
+const dog = (light, end) => g('dog',
+  hidden('run', model(pup('open'), light, PUP, 50)),
+  hidden('glad', model(pup('happy'), light, PUP)),
+  g('end', model(pup(end), light, PUP)));
+
+// ---- Agent performance. Every bar is a run: tall is good, red failed. The last one is this run.
+
+const seorak = (() => {
+  const RUNS = [[11, 'check'], [14, 'check'], [20, 'check'], [27, 'check'], [9, 'cross']], HOP = [26, 8, 8, 26, 26]; // HOP keeps the dog out of the words
+  const [w, d, step] = [15, 10, 20.2], last = RUNS.length - 1;
+  const on = floor(34, 235);
+  const top = (i, z) => on([i * step + w / 2, d / 2, z]);
+  const goal = top(last, RUNS[last][0]);
+
+  const LAND = RUNS.map((_, i) => START + i), RISE = 0.4, FLY = 0.42;
+  const down = i => [0, on([0, 0, 1])[1] - on([0, 0, RUNS[i][0]])[1]]; // how far a bar sinks to look like an empty one
+
+  return {
+    name: 'SEORAK', lines: ['Agent performance.', 'How well did it do?'],
+    art: light => {
+      const outline = [[0, d], [0, 1], [1, 1], [1, 0], [w - 1, 0], [w - 1, 1], [w, 1]].map(([x, y]) => from(on([0, 0, 0]), on([x, y, 0])));
+      const line = z => { const [a, b] = [on([-2, d, z]), on([101, d, z])]; return el('path', { d: `M${n(a[0])} ${n(a[1])}L${n(b[0])} ${n(b[1])}`, stroke: '#ffffff', strokeOpacity: z ? 0.28 : 0.6, strokeWidth: 1.5 }); };
+      return [
+        el('clipPath', { id: 'ground' }, el('path', { d: `M-20-240L${outline.map(([x, y]) => `${n(x)} ${n(y + 0.4)}`).join('L')}L${n(outline.at(-1)[0] + 20)}-240z` })), // bars come up out of the ground
+        [0, 9.5, 19, 28.5].map(line),
+        RUNS.map(([h, icon], i) => at(...on([i * step, 0, 0]),
+          g({ clipPath: 'url(#ground)' }, g(`b${i}`, model(box(w, d, h, { ...(icon === 'check' ? GREEN : RED), icon }), light))),
+          hidden(`e${i}`, model(box(w, d, 1, EMPTY), light)))),
+        remark(['this run'], goal[0], goal[1] - 80),
+        at(...goal, dog(light, 'away')),
+      ];
+    },
+    style: () => {
+      const spot = (i, z) => from(goal, top(i, z));
+      const start = [spot(0, 1)[0] - 64, spot(0, 1)[1] + 12], away = [96, 60];
+      const turned = LAND.slice(0, last).map((t, i) => [t + RISE * 0.6, LAND[i + 1] - FLY]);
+      const caught = LAND[last] + RISE + 0.2;
+      return [
+        play('.dog', LOOP, [
+          wait([0, 0], 0),
+          jump([0, 0], away, LEAVE, LEAVE + 0.5, 24).slice(0, 9),
+          RUNS.map(([h], i) => [
+            jump(i ? spot(i - 1, RUNS[i - 1][0]) : start, spot(i, 1), LAND[i] - FLY, LAND[i], HOP[i]).slice(0, 9),
+            lift(spot(i, 1), spot(i, h), LAND[i], LAND[i] + RISE),
+          ]),
+          wait([0, 0], LOOP),
+        ], { ease: 'linear' }),
+        RUNS.map(([h], i) => [
+          play(`.b${i}`, LOOP, [wait([0, 0], 0), wait([0, 0], RESET), wait(down(i), RESET + 0.35), lift(down(i), [0, 0], LAND[i], LAND[i] + RISE), wait([0, 0], LOOP)], { ease: 'linear' }),
+          during(`.e${i}`, LOOP, [[RESET + 0.35, LAND[i]]]),
+        ]),
+        during('.run', LOOP, [[LEAVE, LEAVE + 0.5], ...LAND.map((t, i) => [t - FLY, (turned[i] ?? [caught])[0]])]),
+        during('.glad', LOOP, turned),
+        except('.end', LOOP, [[LEAVE, caught]]),
+        except('.note', LOOP, [[LEAVE, caught + 0.15]]),
+      ];
+    },
+  };
+})();
+
+// ---- Agent understanding. Every step it took becomes a box, including the one it won't mention.
+
+const salidium = (() => {
+  const STEPS = [
+    { at: [0, 0], icon: 'prompt', ink: '#1f4a86' },
+    { at: [27, 0], icon: 'code', ink: '#1f78d1' },
+    { at: [58, 14], icon: 'bone', ...TREAT, note: ['got', 'distracted'] },
+    { at: [86, 0], icon: 'say', ink: '#1f4a86', note: ['said done!'] },
   ];
-}
-/** A head that holds something, so its grid is wider than usual. */
-const face = (light, model, yaw, only) => draw(model, { size: DOG, spin: turn({ yaw }), pivot: [NECK[0] + ROOM, 19, 2], light, shades: 5, only: only && ((x, y, z) => only(x - ROOM, y, z)) });
+  const [w, d, h] = [17, 9, 12], last = STEPS.length - 1, fun = 2; // the step it won't mention
+  const on = floor(26, 233);
+  const top = i => on([STEPS[i].at[0] + w / 2, d / 2, STEPS[i].at[1] + h]);
 
-// The meter is running. Three stacks keep growing while he offers you a stick.
-const PILE = [138, 226], COIN = 2.8;
-const START = [[13, 25, 6], [35, 25, 7], [24, 26, 9], [29, 15, 7], [18, 14, 5], [40, 14, 4], [7, 13, 3], [24, 6, 2], [35, 6, 1]];
-const DROPS = [2, 1, 2, 0, 2, 1, 0, 2, 1, 0, 2]; // which stack each coin lands on
-const seorak = {
-  name: 'SEORAK', lines: ['See what your AI agent cost,', 'and what you got for it.'],
-  art: light => {
-    const spot = place({ size: COIN, spin: turn({ yaw: 24 }), pivot: [24, 16, 0], light });
-    const high = START.map(([, , coins]) => coins);
-    const drops = DROPS.map((s, i) => at(...spot([START[s][0], START[s][1], 2 * high[s]++]), g(`coin c${i}`, el('use', { href: '#coin' }))));
-    return [
-      shadow(142, 222, 120, 26), shadow(302, 224, 104, 26),
-      at(...PILE, flat(stacks(START), light, COIN, 24, [24, 16, 0]), drops),
-      at(298, 214, dog(light, 12, g('nod',
-        face(light, withStick(head({ eyes: 'happy' })), 2),
-        g({ class: 'stare', visibility: 'hidden' }, face(light, withStick(head({ eyes: 'open' })), 2, isEye))))),
-    ];
-  },
-  defs: light => el('g', { id: 'coin' }, flat(coin(), light, COIN, 24, [6, 6, 0])),
-  style: () => [
-    ...DROPS.map((_, i) => {
-      const t = 0.5 + i * 0.46;
-      return play(`.c${i}`, LOOP, [[0, 'opacity:0;transform:translateY(-20px)'], [t, 'opacity:0;transform:translateY(-20px)'], [t + 0.03, 'opacity:1;transform:translateY(-18px)'], [t + 0.17, 'opacity:1;transform:none'], [t + 0.24, 'opacity:1;transform:translateY(-4px)'], [t + 0.32, 'opacity:1;transform:none'], [LOOP - 0.5, 'opacity:1;transform:none'], [LOOP - 0.25, 'opacity:0;transform:none'], [LOOP, 'opacity:0;transform:translateY(-20px)']], { ease: 'ease-in' });
-    }),
-    play('.tail', 0.36, [[0, 'transform:rotate(-12deg)'], [0.18, 'transform:rotate(12deg)'], [0.36, 'transform:rotate(-12deg)']]),
-    play('.nod', LOOP, [[0, 'transform:none'], [1.4, 'transform:none'], [1.65, 'transform:rotate(7deg)'], [2.9, 'transform:rotate(7deg)'], [3.15, 'transform:rotate(-7deg)'], [4.5, 'transform:rotate(-7deg)'], [4.75, 'transform:none'], [LOOP, 'transform:none']]),
-    during('.stare', LOOP, [[6.3, 8.5]]), // the coins stop, and so does the smile
-  ],
-};
+  const LAND = [0, 1, 2, 4.4].map(t => START + t), FLY = 0.5;
 
-// Caught in the act. He looks away, checks whether you are still there, and looks away again.
-const salidium = {
-  name: 'SALIDIUM', lines: ['See what your AI agent did,', 'without reading it all.'],
-  art: light => {
-    const page = (model, x, y, yaw) => at(x, y, flat(model, light, 3.6, yaw, [model.w / 2, 18, 0]));
-    const bit = (seed, yaw, size = 3.6) => flat(scrap(seed), light, size, yaw, [4, 3, 0]);
-    const hat = at(-8, -62, bit(4, -20, 4));
-    return [
-      page(strip({ long: 112, bend: x => 5 * Math.sin(x / 15), lift: x => 1.2 * Math.sin(x / 5) }), 196, 204, 8),
-      shadow(304, 216, 96, 24),
-      at(298, 208, dog(light, 14,
-        g('away', face(light, withPaper(head({ eyes: 'half', mouth: 'flat' })), -30), hat),
-        g({ class: 'caught', visibility: 'hidden' }, face(light, withPaper(head({ eyes: 'open', mouth: 'flat' })), 6), hat))),
-      page(strip({ long: 58, bend: x => 3 * Math.sin(x / 11 + 2), lift: x => 1.1 * Math.sin(x / 4) }), 118, 238, 10),
-      at(236, 240, bit(5, 70)), at(384, 236, bit(6, 20)),
-      [[64, 180, 3], [146, 170, 7], [208, 180, 2]].map(([x, y, seed], i) => at(x, y, g(`bit b${i}`, bit(seed, seed * 20)))),
-    ];
-  },
-  style: () => [
-    except('.away', LOOP, [[3.4, 5.2]]),
-    during('.caught', LOOP, [[3.4, 5.2]]),
-    play('.tail', LOOP, [[0, 'transform:none'], [3.8, 'transform:none'], [4.1, 'transform:rotate(12deg)'], [4.4, 'transform:none'], [4.7, 'transform:rotate(12deg)'], [5, 'transform:none'], [LOOP, 'transform:none']]),
-    // The scraps settle slowly. They start below the words, so they never cross them.
-    ...[0, 1, 2].map(i => play(`.b${i}`, 6 + i, [[0, 'opacity:0;transform:translate(12px,-32px) rotate(-20deg)'], [0.5, 'opacity:1;transform:translate(8px,-28px) rotate(-14deg)'], [1.5, 'opacity:1;transform:translate(-10px,-16px) rotate(14deg)'], [2.4, 'opacity:1;transform:translate(6px,-6px) rotate(-8deg)'], [3, 'opacity:1;transform:none'], [5.2 + i, 'opacity:1;transform:none'], [6 + i, 'opacity:0;transform:none']], { delay: -i * 1.7 })),
-  ],
-};
+  return {
+    name: 'SALIDIUM', lines: ['Understand your agent.', 'What did it really do?'],
+    art: light => [
+      STEPS.slice(1).map((s, i) => {
+        const was = STEPS[i].at, rise = s.at[1] - was[1], long = Math.floor(s.at[0] - was[0] - w - 1);
+        return at(...on([was[0] + w + 0.5, d / 2 - 1, was[1] + h / 2]), g(`l${i}`, g(`l${i}-pop`, model(link(long, rise, '#ffffff', '#cfe6e2'), light, [0, 0, 2.5 - Math.min(0, rise)]))));
+      }),
+      STEPS.map(({ at: [x, z], note, ...look }, i) => at(...top(i), g(`p${i}`, g(`p${i}-pop`, model(box(w, d, h, { ...WHITE, ...look }), light, [w / 2, d / 2, h]))))),
+      STEPS.map(({ at: [x, z], note }, i) => { const [a, b] = on([x + w / 2, 0, z]); return note && g(`n${i}`, remark(note, a, b + 16)); }),
+      at(...top(last), dog(light, 'happy')),
+    ],
+    style: () => {
+      const spot = i => from(top(last), top(i));
+      const start = [spot(0)[0] - 66, spot(0)[1] + 30], away = [80, 70];
+      const joy = [0.45, 0.8, 1.15].map(t => LAND[fun] + t), stop = LAND[fun + 1] - FLY - 0.1;
+      const end = LAND[last] + 0.35;
+      return [
+        play('.dog', LOOP, [
+          wait([0, 0], 0),
+          jump([0, 0], away, LEAVE, LEAVE + 0.5, 22).slice(0, 9),
+          STEPS.map((_, i) => [
+            jump(i ? spot(i - 1) : start, spot(i), LAND[i] - FLY, LAND[i], i === 1 ? 7 : 22),
+            i === fun ? joy.map(t => jump(spot(i), spot(i), t, t + 0.25, 11).slice(0, 9)) : [],
+          ]),
+          wait([0, 0], LOOP),
+        ], { ease: 'linear' }),
+        STEPS.map((_, i) => pop(`p${i}`, LOOP, LAND[i] - 0.04, RESET)),
+        STEPS.slice(1).map((_, i) => pop(`l${i}`, LOOP, LAND[i + 1] - FLY + 0.08, RESET)),
+        [fun, last].map(i => except(`.n${i}`, LOOP, [[RESET, LAND[i] + 0.5]])),
+        during('.run', LOOP, [[LEAVE, LEAVE + 0.5], [LAND[0] - FLY, LAND[fun] + 0.2], [stop, end]]),
+        during('.glad', LOOP, [[LAND[fun] + 0.2, stop]]),
+        except('.end', LOOP, [[LEAVE, end]]),
+      ];
+    },
+  };
+})();
 
 export const cards = { seorak, salidium };
-export function card(t, { name, lines, art, defs, style }) {
-  const light = studio(t);
+export function card(t, { name, lines, art, style }) {
+  const light = { ...t.dog, pitch: PITCH };
   return el('svg', { xmlns: 'http://www.w3.org/2000/svg', width: WIDE, height: HIGH, viewBox: `0 0 ${WIDE} ${HIGH}` },
     el('style', {}, style(), STILL),
     el('defs', {},
       el('linearGradient', { id: 'wall', x2: 0, y2: 1 }, stops(t[name.toLowerCase()].map((c, i) => [i, c]))),
-      el('radialGradient', { id: 'shadow' }, stops([[0, '#001428', 0.36], [0.6, '#001428', 0.2], [1, '#001428', 0]])),
-      el('clipPath', { id: 'frame' }, el('rect', { x: MARGIN, y: MARGIN, width: WIDE - MARGIN * 2, height: HIGH - MARGIN * 2, rx: CORNER })),
-      defs?.(light)),
+      el('clipPath', { id: 'frame' }, el('rect', { x: MARGIN, y: MARGIN, width: WIDE - MARGIN * 2, height: HIGH - MARGIN * 2, rx: CORNER }))),
     g({ clipPath: 'url(#frame)' },
       el('rect', { width: WIDE, height: HIGH, fill: 'url(#wall)' }),
-      art(light),
-      at(24, 40, draw(word(name, '#ffffff', '#c6dcf2'), { size: 4.2, spin: turn({ yaw: 14 }), pivot: [0, 0, 9], light: { ...day.land, pitch: 18 } }))),
-    lines.map((line, i) => text(line, { x: 25, y: 103 + i * 20, size: 15.5, fill: '#ffffff' })));
+      at(24, 28, draw(word(name, '#ffffff', '#c6dcf2'), { size: 3.4, spin: turn({ yaw: YAW }), pivot: [0, 0, 9], light: { ...t.dog, keyPower: 1.02, pitch: 18 } })),
+      lines.map((line, i) => text(line, { x: 25, y: 76 + i * 18.5, size: 15.5, fill: '#ffffff', fillOpacity: i ? 1 : 0.82 })),
+      art(light)));
 }
