@@ -270,8 +270,8 @@ def dig(O, v, night, line):
 
 def trail(O, v, card, night):
     W, H = v['w'], v['h']; phone = W < 600; water = H - 66; line = water - (88 if phone else 70); trip = Trip(176 if phone else 490, W); steps_ = [(icon, (tall - .8) * 6.2 * math.cos(PITCH)) for icon, tall in STEPS]          # the lowest bit is under water, so no gap opens when a box bobs up
-    css, spots, rings = '', '', ''; seen = trip.early - .1; hop_top = 24
-    pop = [(0, 'opacity:0;transform:scale(.2)'), (seen, 'opacity:0;transform:scale(.2)'), (seen + .03, 'opacity:1;transform:scale(.55)')] + [(seen + .03 + .33 * p, f'opacity:1;transform:scale({.55 + .45 * spring(p, 2.6):.3f})') for p in (.2, .4, .6, .8, 1)] + [(LOOP, 'opacity:1;transform:none')]
+    css, spots, rings = '', '', ''; hop_top = 24
+    sunk = max(high for _, high in steps_) + 22; pop = [(0, f'opacity:0;{shift(0, sunk)}'), (trip.early - .25, f'opacity:0;{shift(0, sunk)}')] + [(trip.early - .249 + .24 * p, f'opacity:1;{shift(0, sunk * (1 - p) ** 3)}') for p in (0, .15, .3, .45, .6, .8, 1)] + [(LOOP, 'opacity:1;transform:none')]          # a box comes up out of the water just in time
     css += keys('pop', LOOP, pop)
     ring = lambda name, late, most: keys(name, LOOP, [(0, 'opacity:0;transform:scale(1)'), (trip.early + late, 'opacity:0;transform:scale(1)'), (trip.early + late + .06, f'opacity:{most};transform:scale(1.04)'), (trip.early + late + 1.2, 'opacity:0;transform:scale(1.75)'), (LOOP, 'opacity:0;transform:scale(1.75)')])
     css += '.rip,.rip2{fill:none;stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke;opacity:0}' + ring('rip', 0, .8) + ring('rip2', .2, .45)
