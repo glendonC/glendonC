@@ -23,6 +23,7 @@ class Skull:
         tip, chin, s, way = view['skull']; self.s, self.way, self.v = s, 1 if way == 'left' else -1, CELL * s; self.tip, self.chin = tip, chin; head, low, (self.x0, self.z0) = model(CELL); self.parts = dict(head=head, jaw=low)
         self.front = DEEP - 100 * s * math.sin(T); keys_ = np.array(list(head) + list(low)); below = np.arange(len(keys_)) >= len(head); u, z = self.x0 + (keys_[:, 0] + .5) * CELL, self.z0 + (keys_[:, 2] + .5) * CELL
         self.x, self.y, self.z = self.world(u, keys_[:, 1] * CELL, z); self.up = self.z * math.cos(P) + self.y * math.sin(P)
+        _, first = np.unique(np.stack([below * 1, keys_[:, 0], keys_[:, 2], keys_[:, 1]]), axis=1, return_index=True); order = np.stack([below * 1, keys_[:, 0], keys_[:, 2]])[:, first]; self.skin = first[np.r_[True, np.any(order[:, 1:] != order[:, :-1], axis=0)]]          # the blocks right at the front
         self.piece = np.where(below, np.where(u < 27, 1, np.where(u < 41, 2, np.where(u < 57, 3, np.where(u < 76, 4, 5)))), np.where(u < 25, 1, np.where(u < 40, 2, np.where(u < 55, 3, np.where(u < 74, 4, 5)))))
     def world(self, u, d, z): s = self.s; return self.tip + self.way * (u * s * math.cos(T) - d * s * math.sin(T)), self.front + u * s * math.sin(T) + d * s * math.cos(T), self.chin + z * s
     def screen(self, u, d, z): x, y, z = self.world(u, d, z); return x, z * math.cos(P) + y * math.sin(P)
@@ -64,11 +65,17 @@ class Rock:
             stage[(stage > 5) & ahead & near(x.ravel(), up.ravel(), skull.x, skull.up, reach).reshape(shape)] = 5
             pick_ = np.ix_(ci - ui[0], cj - uj[0], ck - uk[0]); return (y > wall)[pick_], shade[pick_], stage[pick_], (y - wall)[pick_], stage, pick_
         big, small = lump(6, 3), lump(3, 4); split = (np.random.default_rng(5).random(big[4].shape) < np.where(big[4] < 9, .85, .5))[big[5]]          # rubble around the skull, bigger rocks elsewhere
-        self.occ, self.tone, self.stage, self.deep = (np.where(split, s, b) for s, b in zip(small[:4], big[:4])); self.occ &= ((X > -70) & (X < wide + 70))[..., None]; self.settle()
-    def settle(self):
-        """No cube hangs in the air: the ones that nothing holds any more fall down as well."""
+        self.occ, self.tone, self.stage, self.deep = (np.where(split, s, b) for s, b in zip(small[:4], big[:4])); self.occ &= ((X > -70) & (X < wide + 70))[..., None]; self.settle(skull)
+    def settle(self, skull):
+        """No cube hangs in the air: the ones that nothing holds any more fall down as well. So do cubes with a face that runs along the bone, where the two would show in stripes."""
         maps = [(np.arange(c) + o) // 3 for c, o in zip(self.occ.shape, (self.i0, self.j0, self.k0))]; maps = [m - m[0] for m in maps]; first = [np.searchsorted(m, np.arange(m[-1] + 1)) for m in maps]; occ, stage = self.occ[np.ix_(*first)], self.stage[np.ix_(*first)].copy(); back = self.Y[np.ix_(*first[:2])][..., None] > 52
+        a, b, c = [w / (3 * self.v) for w in ((skull.x + skull.y)[skull.skin] / math.sqrt(2), (skull.y - skull.x)[skull.skin] / math.sqrt(2), skull.z[skull.skin])]; side = np.round(b); along = np.abs(b - side) * 3 * self.v < 4
+        spot = [w[along].astype(int) - o // 3 for w, o in ((np.floor(a), self.i0), (side, self.j0), (np.floor(c), self.k0))]; fits = np.all([(w >= 0) & (w < n_) for w, n_ in zip(spot, occ.shape)], 0); striped = np.zeros(occ.shape, int); np.add.at(striped, tuple(w[fits] for w in spot), 1); striped = striped > 3
         for s in range(6):
+            while s:
+                open_ = np.roll(~(occ & (stage > s)), 1, 1); fall = occ & (stage > s) & open_ & striped
+                if not fall.any(): break
+                stage[fall] = s
             solid_ = occ & (stage > s); held = solid_ & back
             while True:
                 more = held.copy()
@@ -89,15 +96,15 @@ class Rock:
         o = shell('rock', occ, paint, self.i0, self.j0, hazy('rock', haze, 60, 420, .5, .2, 26), self.v); o.location.z = self.k0 * self.v; return o          # it reaches below the water
 
 def beach(view, rock):
-    """A strip of sand where the rock meets the water. Returns where it begins at every x."""
+    """A strip of sand where the rock meets the water, and under the skull once the rock is gone. Returns where it begins at every x."""
     X, Y, v = rock.X, rock.Y, rock.v; base = -rock.k0; low = rock.occ[:, :, base:base + 6].any(2); bins = ((X - X.min()) / 6).astype(int); front = np.full(bins.max() + 1, 60.); np.minimum.at(front, bins[low], Y[low])
     pad = np.pad(front, 6, 'edge'); front = np.array([pad[i:i + 13].min() for i in range(len(front))]); pad = np.pad(front, 5, 'edge'); front = np.convolve(pad, np.ones(11) / 11, 'valid')      # smooth, and always in front of the rock
     f = front[bins]; rng = np.random.default_rng(12); wave = 9 + 9 * noise(X, X * 0, 150, 61) + 4 * noise(X, X * 0, 40, 62); top = (wave - Y * math.sin(P)) / math.cos(P) - .5 * np.maximum(0, f - 2 - Y) + 3 * (rng.random(X.shape) - .5)
-    k0 = -6; n = int((top[(Y > f - 46) & (Y < f + 40)].max() + 9) / v) + 2 - k0; z = (np.arange(n) + k0 + .5) * v; occ = (z[None, None] < top[..., None]) & ((Y > f - 46) & (Y < f + 40))[..., None]; tone = rng.random(occ.shape); odd = rng.random(occ.shape)
-    dry, wet, stone = [lin(c) for c in (('#d6b073', '#a88450', '#6f9a86') if NIGHT else ('#ffe4ae', '#e6bb7a', '#8fd0cc'))]
+    k0 = -6; n = int((top[Y > f - 46].max() + 9) / v) + 2 - k0; z = (np.arange(n) + k0 + .5) * v; occ = (z[None, None] < top[..., None]) & ((Y > f - 46) & (Y < np.maximum(f + 40, 62)))[..., None]; tone = rng.random(occ.shape); odd = rng.random(occ.shape)
+    dry, wet, stone = [lin(c) for c in (('#d6b073', '#a88450', '#6f9a86') if NIGHT else ('#ffe4ae', '#e6bb7a', '#8ecbab'))]
     def paint(i, j, k, up):
         t = tone[i, j, k][:, None]; col = dry * (.82 + .3 * t); low_ = np.clip((9 - ((k + k0 + .5) * v * math.cos(P) + Y[i, j] * math.sin(P))) / 9, 0, 1)[:, None]; col = col * (1 - .8 * low_) + wet * (.85 + .3 * t) * .8 * low_
-        some = odd[i, j, k] < .035; col[some] = stone * (.8 + .4 * t[some]); return col * (1. if up else .8)
+        some = odd[i, j, k] < .025; col[some] = stone * (.8 + .4 * t[some]); return col * (1. if up else .8)
     o = shell('sand', occ, paint, rock.i0, rock.j0, paint_material('sand', .95, 0), v); o.location.z = k0 * v; return lambda x: float(front[int((x - X.min()) / 6)])
 
 def shovel(x, front):
