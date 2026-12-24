@@ -25,7 +25,7 @@ Continue the redesign of my GitHub profile README. Repository `glendonC/glendonC
 
 **Approved: the animation.** Keep the hop.
 - Seorak: the shiba hops from pad to pad and every landing raises a bar, green with a check or red with a cross. On the red one it looks away.
-- Salidium: it hops along and every step stays behind as a box (command, search, code, bone) that stands in still water, with ripples and reflections.
+- Salidium: it hops along and every step stays behind as a box (command, search, code, bone) that stands in still water, with ripples and reflections. The box comes up out of the water just before the paws land on it.
 - Small changes since then: its paws stand on the middle of a box (one used to hang over the back edge), the leap off a tall bar is higher so no paw goes through the bar, its tongue hangs down when it stands still, and the yellow dots along its path are gone, because nobody could tell what they were.
 
 **A place of its own for each card**
@@ -48,7 +48,8 @@ Continue the redesign of my GitHub profile README. Repository `glendonC/glendonC
 Light and dark, computer and phone width, animations off, Chrome, Firefox and WebKit with GitHub's own header (`default-src 'none'; style-src 'unsafe-inline'; sandbox`), a steady 60 frames a second, valid XML, and GitHub's own rendering of the README on the branch.
 
 **State**
-- `assets/` holds all eight finished cards. `shiba/dig.py` is slightly newer: it closes a dark slit above the sand, turns blue specks in the sand green, and drops a few cubes of rock that showed as stripes on the jaw. Until its new pictures are in, nothing is missing, only those three details.
+- Complete: `assets/` holds all eight finished cards, made with exactly the scripts in `shiba/`.
+- Checked: valid files, words readable (at least 3.6 to 1), a steady 60 frames a second, a still when animations are off, Chrome, Firefox and WebKit, phone, tablet and computer widths, and GitHub's own rendering of this branch.
 - Three fresh viewers looked at the version before this one. What they found and what was done: the skull ended in straight cuts (now ragged), on phones the shiba hid it and seemed to run away (now face to face), wall and water had the same color (now there is sand between them), the shiba hovered behind its box, oval shadows lay under square boxes, the light at night came from the wrong side, and the goat stood on the shiba's ears on phones.
 - Still true, and my decision: neither card says what I actually get (a command line tool, a library, a website?). A visitor would click Seorak and hesitate at Salidium.
 - Not tried: Safari itself and a real phone (WebKit's engine was).
