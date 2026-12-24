@@ -9,7 +9,7 @@ from fossil import bones, hollows
 # size of the picture; the gate: middle, half width inside, thickness of a leg, height of a leg, height of the point inside, height outside;
 # the skeleton: the back of its skull; the lantern: where it hangs or stands
 VIEWS = {
-  'wide': dict(size=(846, 264), gate=(668, 98, 40, 142, 190, 236), fossil=(286, 108), lantern=(330, 196, True),
+  'wide': dict(size=(846, 264), gate=(668, 98, 40, 142, 190, 236), fossil=(286, 108), bone=True, lantern=(330, 196, True),
                bunches=[(506, 104, 12, 'teal', -6), (458, 60, 8, 'ice', 6), (548, 38, 6, 'ice', -26), (826, 78, 10, 'teal', -4), (796, 40, 6, 'gold', -24), (28, 36, 6, 'ice', -10)],
                hang=[(828, 262, 62, 8, 'teal'), (790, 268, 36, 6, 'teal')]),
   'tall': dict(size=(470, 316), gate=(338, 88, 36, 150, 200, 246), fossil=(108, 116), lantern=(40, 0, False),
@@ -27,10 +27,11 @@ LAYERS = ([(-74, '#24609a', '#1b4d82'), (-66, '#5fa0d2', '#4c8cc0'), (40, '#1b44
 
 def fossil(view):
     """Somebody who was here before. The bones stick out of the wall a little, and the eyes and the mouth are dark."""
-    b, rng = Blocks(), np.random.default_rng(4); old, worn, dark = ('#f2e3c4', '#cdbb9a', '#0a1c38') if NIGHT else ('#fff2d4', '#ecd6aa', '#0b4358')
-    for x, z in hollows(): b.fill((x, x), (3, 6), (z, z), dark)
-    for (x, z), t in bones().items(): b.fill((x, x), (-1 if t > .95 else 0, 6), (z, z), worn if t < .95 or rng.random() < .1 else old)
-    x, z = view['fossil']; o = solid('fossil', b, paint_material('fossil', .8, .3, emit=.05), (0, 0, 0), CELL, grain=.05); o.location = (x, FLAT - 9, z)
+    b, rng = Blocks(), np.random.default_rng(4); old, worn, edge, dark = ('#ffefcb', '#d9c39a', '#e6d0a6', '#0c2145') if NIGHT else ('#fff2d4', '#ecd6aa', '#f3e0b8', '#0b4358')
+    cells = bones(); rim = lambda x, z: any((x + a, z + c) not in cells for a, c in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+    for x, z in hollows(): b.fill((x, x), (4, 6), (z, z), dark)
+    for (x, z), t in cells.items(): b.fill((x, x), (0 if rim(x, z) else -1, 6), (z, z), worn if t < .92 or rng.random() < .07 else edge if t < .95 else old)
+    x, z = view['fossil']; o = solid('fossil', b, paint_material('fossil', .8, .3, emit=.05), (0, 0, 0), CELL, grain=.04); o.location = (x, FLAT - 9, z)
 
 def lantern(at):
     """The light somebody left on for the dig. It hangs on a cord, or stands on a wooden box."""
@@ -41,10 +42,10 @@ def lantern(at):
     if not hangs:
         z = 26; b.fill((-6, 6), (-5, 5), (-10, -1), wood)
         for k in (-10, -7, -4, -1): b.fill((-6, 6), (-5, -5), (k, k), ('#8a522b', '#8a522b'))
-    lit = solid('flame', Blocks().fill((-2, 2), (-2, 2), (1, 6), '#ffd27a'), paint_material('flame', .9, 0, emit=3.2 if NIGHT else 1.6), (.5, .5, 0), 2.4); o = solid('lantern', b, paint_material('lantern', .6, .2), (.5, .5, 0), 2.4)
+    lit = solid('flame', Blocks().fill((-2, 2), (-2, 2), (1, 6), '#ffbf57'), paint_material('flame', .9, 0, emit=1.9 if NIGHT else 1.5), (.5, .5, 0), 2.4); o = solid('lantern', b, paint_material('lantern', .6, .2), (.5, .5, 0), 2.4)
     for p in (lit, o): p.location = (x, y, z); p.rotation_euler[2] = math.radians(24)
     lamp((x, y - 18, z + 6), '#ffd9b8', 9e4 if NIGHT else 7e4, 8); bones_only = bpy.data.collections.new('bones'); bones_only.objects.link(bpy.data.objects['fossil'])
-    warm = lamp((x - 40, y - 60, z - 10), '#ffc27a', 7e5 if NIGHT else 1.2e5, 20); warm.light_linking.receiver_collection = bones_only          # so the bones stand out from the rock
+    warm = lamp((x - 40, y - 60, z - 10), '#ffcf85', 6.5e5 if NIGHT else 1.2e5, 20); warm.light_linking.receiver_collection = bones_only          # so the bones stand out from the rock
 
 BONE = '''
 .........##..
@@ -63,14 +64,14 @@ BONE = '''
 
 def treasure(gx, far=402):
     """What every dog is after, on a pedestal at the end of the tunnel."""
-    b = Blocks(); stone, gold, rim = ('#e9dcc0', '#cdbd9c'), ('#ffb52b', '#d9820f'), ('#ffd766', '#eda12a'); dark = ('#e38f14', '#c06f08'); shadow = {(i, r) for r in range(13) for i in range(13) if BONE[r][i] == '#' and (r == 12 or BONE[r + 1][i] != '#')}
+    b = Blocks(); stone, gold, rim = ('#fff0d2', '#dcc8a2'), ('#ffb52b', '#d9820f'), ('#ffd766', '#eda12a'); dark = ('#e38f14', '#c06f08'); shadow = {(i, r) for r in range(13) for i in range(13) if BONE[r][i] == '#' and (r == 12 or BONE[r + 1][i] != '#')}
     for r, z in ((8, 0), (8, 1), (6, 2), (6, 3), (5, 4)): b.fill((-r, r), (-4, 4), (z, z), stone)
-    o = solid('pedestal', b, hazy('pedestal', '#ffd9a0' if NIGHT else '#fdf0cd', 60, 900, .5), (.5, .5, 0), 3); p = Blocks()
+    o = solid('pedestal', b, hazy('pedestal', '#ffd9a0' if NIGHT else '#fdf0cd', 60, 900, .3), (.5, .5, 0), 3); p = Blocks()
     for r, row in enumerate(BONE):
         for i, c in enumerate(row):
             if c == '#': p.fill((i - 6, i - 6), (-1, 1), (12 - r, 12 - r), (rim if r == 0 or BONE[r - 1][i] != '#' else gold) if (i, r) not in shadow else dark)
-    q = solid('bone', p, paint_material('bone', .35, .25, emit=.55 if NIGHT else .3), (.5, .5, 0), 3.3)
-    for m, z in ((o, -2), (q, 20)): m.location = (gx - .1 * far, far, z); m.rotation_euler[2] = math.radians(24)
+    q = solid('bone', p, paint_material('bone', .35, .25, emit=.55 if NIGHT else .3), (.5, .5, 0), 3.6)
+    for m, z in ((o, -2), (q, 19)): m.location = (gx - .1 * far, far, z); m.rotation_euler[2] = math.radians(24)
 
 def crystal_paint(name, glow):
     m = paint_material(name, .2, 0, emit=glow); p = m.node_tree.nodes['Principled BSDF']; p.inputs['Specular IOR Level'].default_value = .6; p.inputs['Coat Weight'].default_value = .4; p.inputs['Coat Roughness'].default_value = .1; return m
@@ -129,8 +130,10 @@ def rock(view, haze, light, turn=24):
     occ &= ((X > -36) & (X < wide + 36))[..., None]
     def paint(i, j, k, top):
         px, pz = X[i, j], (k + .5) * v; f = tone[i, j, k][:, None]; up = pz - fz + 22 * (noise(px, pz * 0, 240, 44) - .5) + 8 * (noise(px, pz * 0, 60, 46) - .5); col = np.zeros((len(px), 3)); low = -999
-        for to, p, q_ in LAYERS: here = (up >= low) & (up < to); col[here] = (lin(p) * f + lin(q_) * (1 - f))[here]; low = to
-        col = col * (.94 + .12 * noise(px, pz, 7, 47, 6)[:, None]); return col * .62 + lin(light) * .38 if top else col
+        behind = (np.clip((262 - px) / 40, 0, 1) * (up > 20))[:, None]                       # behind the name the rock stays plain and dark, so the words can be read
+        for m, (to, p, q_) in enumerate(LAYERS):
+            here = (up >= low) & (up < to); low = to; own = lin(p) * f + lin(q_) * (1 - f); plain = lin(LAYERS[2][1]) * f + lin(LAYERS[2][2]) * (1 - f); col[here] = (own * (1 - behind) + plain * behind)[here]
+        col = col * (.94 + .12 * noise(px, pz, 7, 47, 6)[:, None]); sheen = .38 * (1 - .6 * behind); return col * (1 - sheen) + lin(light) * sheen if top else col
     shell('rock', occ, paint, i0, j0, hazy('rock', haze, 60, 420, .5, .2, 26), v)
 
 def lamp(at, light, power, size=40):
@@ -150,14 +153,22 @@ def build(view):
     gx, inside = view['gate'][:2]; N = NIGHT; mist = '#ffd9a0' if N else '#fdf0cd'
     stone = [('#5d7ba6', '#475f88', '#ffe3a6'), ('#8d93a8', '#767c95', '#ffe9b8'), ('#c4ae93', '#ab967e', '#fff0cc')] if N else [('#6f979f', '#55808b', '#ffedb8'), ('#8fb0ac', '#769a98', '#fff1c8'), ('#b9c6b0', '#a3b4a0', '#fff8e0')]
     for k, far, colors in ((1, 0, stone[0]), (.63, 170, stone[1]), (.42, 310, stone[2])): gate(view['gate'], k, far, colors, mist)
-    treasure(gx); rock(view, '#174a78' if N else DAY['haze'], '#3a7ea6' if N else '#98f0ee'); fossil(view); lantern(view['lantern']); rng = np.random.default_rng(12); cold, warm = [], []
+    if view.get('bone'): treasure(gx)
+    rock(view, '#174a78' if N else DAY['haze'], '#3a7ea6' if N else '#98f0ee'); fossil(view); lantern(view['lantern']); rng = np.random.default_rng(12); cold, warm = [], []
     for x, big, count, tint, y in view['bunches']: (warm if tint == 'gold' else cold).extend(bunch(rng, x, y - 20, -4, big, count, tint))
     for x in range(-10, view['size'][0] + 20, 48):
         if abs(x - gx) > view['gate'][1] * .95: cold.extend(bunch(rng, x + rng.uniform(-14, 14), rng.uniform(-46, -24), -4, rng.uniform(8, 18), 3, ['ice', 'teal', 'teal'][rng.integers(0, 3)]))
     for x, z, big, count, tint in view['hang']: cold.extend(bunch(rng, x, -40, z, big, count, tint, True, .7))
     rods('cold', cold, crystal_paint('cold', .5 if N else .2)); rods('warm', warm, crystal_paint('warm', 1.2 if N else .32))
-    backdrop((gx - 50, 900, -46), '#fffdf6' if N else '#ffffff', mist, 1.0, 230 if N else 170); glow(gx, '#ffd392' if N else '#fff0c8', 1.1e6 if N else 6e5); lamp((gx + 26, -190, 70), '#9fc8ff' if N else DAY['lamp'], 1.0e6 if N else DAY['power'], 60)
-    floor = Blocks().fill((-70, 70), (0, 97), (0, 0), '#d9b98c' if N else '#dff3ee'); o = solid('floor', floor, hazy('floor', mist, 0, 460, 1.0), (0, 0, 0), 5); o.location = (gx, -4, -3)
+    backdrop((gx - 42, 900, -46), '#ffffff', mist, 1.0, 125); glow(gx, '#ffd392' if N else '#fff0c8', 1.1e6 if N else 6e5); lamp((gx + 26, -190, 70), '#9fc8ff' if N else DAY['lamp'], 1.0e6 if N else DAY['power'], 60)
+    # the floor: rows of slabs that lead inside, a lighter path in the middle, and an edge of stone where the water starts
+    slab, seam, path, edge = (('#c9ac86', '#a98d69', '#f0d6aa', '#7f95ba') if N else ('#d9e2d2', '#b4c8c0', '#fff6dc', '#8fb0ac')); floor, v, t = Blocks(), 4, math.radians(24); shade = np.random.default_rng(6).random((400, 400))
+    for i in range(-46, 47):
+        for j in range(-2, 122):
+            x, y = i * v, j * v; a, c = x * math.cos(t) + y * math.sin(t) + .1 * y - y * .407, -x * math.sin(t) + y * math.cos(t); u, w = math.floor(a / 26 + .5), math.floor(c / 34); joint = abs(a / 26 + .5 - round(a / 26 + .5)) * 26 < 2 or abs(c / 34 - round(c / 34)) * 34 < 2
+            floor.set(i, j, 0, edge if j < 0 else seam if joint else path if abs(u) < 1.5 else slab)
+            if j < 0: floor.set(i, j, 1, edge if i % 9 else seam)
+    o = solid('floor', floor, hazy('floor', '#fffdf8', 60, 470, 1.0), (0, 0, 0), v, grain=.05); o.location = (gx, 2, -v)
 
 def prop(name, b, at, size=2.6, turn=24, lean=0):
     o = solid(name, b, paint_material(name, .8, .2, emit=.12), (.5, .5, 0), size); o.location = at; o.rotation_euler = (0, math.radians(lean), math.radians(turn))

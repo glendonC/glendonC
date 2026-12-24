@@ -25,13 +25,15 @@ Continue the redesign of my GitHub profile README. Repository `glendonC/glendonC
 
 **Approved: the animation.** Keep it exactly.
 - Seorak: the shiba hops from pad to pad and every landing raises a bar, green with a check or red with a cross. On the red one it looks away.
-- Salidium: it hops along and every step stays behind as a box (command, search, code, bone), with a dotted trail, ripples and reflections.
+- Salidium: it hops along and every step stays behind as a box (command, bone, code, search), with a dotted trail, ripples and reflections.
+- Two small changes since then: the blocks sit 30 pixels further left so its paws land on them, and the bone box comes second, so the two cards don't show their odd block at the same moment.
 
 **A place of its own for each card**
-- Seorak's logo is a mountain, and the name is a real mountain in Korea. Its card is up there: granite spires, a small pavilion, tall red pines, all above a sea of clouds, with a flag on the summit. Height is performance. At night a golden moon with the rabbit from the Korean story stands behind the peaks.
-- Salidium's logo is a stone arch and rocks. Its card is a dig deep inside a mountain: the skeleton of a dinosaur in the rock layers, grinning right behind the shiba's tail, a lantern, still water, and a stone gate with a gap at its top. At the end of the tunnel behind it stands what the shiba is after, a golden bone. Digging up what happened is understanding.
+- Seorak's logo is a mountain, and the name is a real mountain in Korea. Its card is up there: granite spires, a small pavilion, tall red pines, all above a sea of clouds. Height is performance, so there is a flag on the summit, and a wild goat already stands on a spire (they do live there). At night a golden moon with the rabbit from the Korean story stands behind the peaks.
+- Salidium's logo is a stone arch and rocks. Its card is a dig deep inside a mountain: the skeleton of a dinosaur in the rock layers, grinning right behind the shiba's tail, a lantern, still water, and a stone gate with a gap at its top. At the end of the tunnel behind the gate floats what the shiba is after, a golden bone (computer only; on a phone the shiba would hide it). Digging up what happened is understanding.
 - Nothing is shared between the two except the shiba, the hop and the lettering. Only Seorak has a moon, stars and clouds.
 - Red on Seorak's card always means a failed run, so nothing else there is a loud red.
+- The rock behind Salidium's name stays plain and dark, and Seorak's sky is deep blue up there, so the small line can be read (at least 3 to 1).
 
 **How it works**
 - `shiba/*.py` are Blender scripts (bpy 4.5.18, Python 3.11) that render every piece as a PNG. `shiba/make.sh` renders everything (about half an hour) and `shiba/cards.py` builds the SVG cards into `assets/`. The top of `make.sh` says how to install it.
@@ -45,7 +47,6 @@ Continue the redesign of my GitHub profile README. Repository `glendonC/glendonC
 Light and dark, computer and phone width, animations off, Chrome, Firefox and WebKit with GitHub's own header (`default-src 'none'; style-src 'unsafe-inline'; sandbox`), a steady 60 frames a second, valid XML, and GitHub's own rendering of the README on the branch.
 
 **State**
-- The cards in `assets/` are complete and checked, but they still show the version before the dig: a crystal cave without the skeleton.
-- In progress: two fresh viewers looked at that version. Their points are already worked into the scripts in `shiba/`: the dig, softer clouds, light from one side, blocks that sit right under the shiba's paws, solid reflections, a deeper sky behind the words, a moon that doesn't touch its tail. The hop itself is unchanged.
-- Next: run `shiba/make.sh` at full quality, look at every card at twice its size, run the checks above, save to this branch.
+- Finished and saved on this branch: the README and all eight cards with the new places, at full quality, day and night, computer and phone.
+- Being checked right now: three browsers, frame rate, page layout, animations off, GitHub's own rendering, fresh viewers, a rebuild from a clean copy.
 - Waiting for my yes: putting it on `main`. Delete this file first.

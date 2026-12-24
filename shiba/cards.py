@@ -17,7 +17,7 @@ FONT = TTFont(HERE / 'ChakraPetch-SemiBold.ttf')
 CARDS = [dict(file='seorak', name='SEORAK', line='Agent performance', scene='climb'),
          dict(file='salidium', name='SALIDIUM', line='Agent understanding', scene='trail')]
 
-WIDE = dict(w=846, h=400, r=16, sign=(44, 92), size=20.5, moon=(316, 150, .7))   # a computer. moon: middle, and how big
+WIDE = dict(w=846, h=400, r=16, sign=(44, 92), size=20.5, moon=(316, 139, .7))   # a computer. moon: middle, and how big
 PHONE = dict(w=470, h=500, r=23, sign=(30, 96), size=22, moon=(150, 206, .62))     # a phone, where this is shrunk to about 324 pixels
 
 SLANT, PITCH = math.radians(24), math.radians(10)
@@ -156,6 +156,7 @@ STAR = '.star{fill:#fff;opacity:.85;animation:star 6s ease-in-out infinite}@keyf
 
 def climb(O, v, card, night):
     W, H = v['w'], v['h']; phone = W < 600; feet = H - (52 if phone else 46); trip = Trip((352 if phone else 540) - SET, W); base = feet - 34
+    slide = (GAP - trip.x + 510) % GAP                                       # moves the grass so its pines stand between the bars on a phone too
     im = load(O, 'peaks-tall' if phone else 'peaks'); high = im.height * W / im.width; mountain = image(im, 'peaks', 0, base - high, W, high, 82)
     bank = image(wrap(load(O, 'bank'), 6), 'bank', -3, base - 62, 1206, 74, 76); grass = image(wrap(load(O, 'meadow'), 6), 'meadow', -3, feet - 190, 1206, 252, 66)
     # the bars. They come up out of the grass, so the part below it is cut off.
@@ -176,18 +177,18 @@ def climb(O, v, card, night):
     for i, (tall, good) in enumerate(RUNS): t = i * HOP; moods += [(t, 'open'), (t + .08, 'shut'), (t + .2, ('wow' if tall > 120 else 'happy') if good else 'open')] + ([] if good else [(t + .26, 'oops')]) + [(t + .78, 'air')]
     pup, more = dog(O, path, moods)
     if night: mx, my, k = v['moon']; mountain = f'<circle cx="{mx}" cy="{my}" r="{n(210 * k)}" fill="url(#halo)"/>' + image(load(O, 'moon'), 'moon', mx - 92 * k, my - 92 * k, 184 * k, 184 * k, 82) + mountain
-    sky = [(0, '#0a1740'), (.45, '#1d4384'), (.8, '#5b8fc4')] if night else [(0, '#1c74dc'), (.36, '#3f97ea'), (.62, '#97d0f8'), (.84, '#fdf0d9')]
+    sky = [(0, '#0a1740'), (.45, '#1d4384'), (.8, '#5b8fc4')] if night else [(0, '#1769d3'), (.38, '#338ae6'), (.63, '#93cef8'), (.84, '#fdf0d9')]
     style = (trip.passing() + css + more + (STAR if night else '') + f'.bank{{animation:bank 110s linear infinite}}@keyframes bank{{to{{transform:translateX(-1200px)}}}}'
-             + f'.grass{{animation:grass {1200 / PACE:.3f}s linear -{((GAP - trip.x + 510) % GAP) / PACE:.3f}s infinite}}@keyframes grass{{to{{transform:translateX(-1200px)}}}}')
+             + f'.grass{{animation:grass {1200 / PACE:.3f}s linear -{slide / PACE:.3f}s infinite}}@keyframes grass{{to{{transform:translateX(-1200px)}}}}')
     defs = (down('sky', *sky) + (f'<radialGradient id="halo">{stops((0, "#ffe9b5", .7), (.42, "#ffe2a6", .42), (.56, "#a9c4ff", .2), (1, "#7ea6ff", 0))}</radialGradient>' if night else '') + ground + f'<g id="bank">{bank}</g><g id="grass">{grass}</g>'
             + ''.join(f'<g id="{i}">{still(load(O, f), i, box, 82)}</g>' for i, f, box in (('good', 'bar-good', BAR), ('bad', 'bar-bad', BAR), ('pad', 'bar-pad', BAR), ('tuft', 'tuft', TUFT))))
     body = (f'<path fill="url(#sky)" d="M0 0H{W}V{base}H0z"/>' + (stars(W, base - 150, (v['sign'][0] - 14, v['sign'][1] - 66, v['sign'][0] + 214, v['sign'][1] + 42)) if night else '') + mountain + '<g class="bank"><use href="#bank"/><use href="#bank" x="1200"/></g>'
-            + f'<g class="grass"><use href="#grass"/><use href="#grass" x="1200"/></g>{bars}<g transform="translate({trip.x + SET} {feet})">{pup}</g>' + sign(O, v, card, '#0a1d44' if night else '#174a86'))
+            + f'<g class="grass" transform="translate({n(-((PACE * STILL + slide) % 1200))} 0)"><use href="#grass"/><use href="#grass" x="1200"/></g>{bars}<g transform="translate({trip.x + SET} {feet})">{pup}</g>' + sign(O, v, card, '#0a1d44' if night else '#174a86'))
     return page(v, style, defs, body)
 
 # ---- Salidium: what did it do, and why? Every step it takes stays there as a box, deep inside the mountain. ----------------
 
-STEPS = [('prompt', 78), ('look', 86), ('code', 80), ('bone', 92), ('code', 82), ('prompt', 78), ('look', 87)]     # the picture on each box, and how high its top is above the water
+STEPS = [('prompt', 78), ('bone', 86), ('code', 80), ('look', 92), ('code', 82), ('prompt', 78), ('look', 87)]     # the picture on each box, and how high its top is above the water
 def trail(O, v, card, night):
     W, H = v['w'], v['h']; phone = W < 600; water = H - (96 if phone else 66); line = water - (96 if phone else 70); trip = Trip((352 if phone else 540) - SET, W)
     css, spots = '', ''; seen = trip.early - .1; dots = [(j + 1) / 8 for j in range(7)]; hop_top = 22

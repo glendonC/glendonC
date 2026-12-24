@@ -5,12 +5,12 @@ S = 2.9                                  # size of a block, the same as the shib
 
 # rocks: middle, how far back, height, half width, shape (small = flat top with steep sides, 1 = pointed)
 VIEWS = {
-  'wide': dict(size=(846, 330), pavilion=(176, 70), summit=(742, 170), rocks=[
+  'wide': dict(size=(846, 330), pavilion=(176, 70), summit=(742, 170), goat=(648, 215), rocks=[
      (742, 170, 246, 62, .74), (648, 215, 208, 50, .85), (806, 130, 176, 40, .75), (700, 110, 142, 30, .7), (598, 160, 118, 27, .75), (842, 190, 216, 42, .8), (772, 84, 104, 26, .65), (670, 70, 72, 20, .6),
      (468, 330, 96, 38, .9), (418, 300, 66, 24, .8), (520, 340, 120, 40, .9), (560, 260, 88, 24, .75),
      (36, 330, 112, 52, .9), (110, 360, 82, 44, .95), (240, 350, 74, 40, .9), (310, 370, 70, 46, .9), (366, 330, 58, 26, .8),
      (176, 70, 112, 34, .28), (134, 96, 74, 22, .5), (222, 110, 58, 18, .6), (24, 120, 60, 26, .6)]),
-  'tall': dict(size=(470, 400), pavilion=(96, 80), summit=(404, 190), rocks=[
+  'tall': dict(size=(470, 400), pavilion=(96, 80), summit=(404, 190), goat=(318, 236), rocks=[
      (404, 190, 306, 72, .74), (318, 236, 226, 48, .85), (462, 150, 236, 44, .75), (360, 124, 162, 32, .7), (284, 200, 128, 28, .75), (436, 100, 128, 28, .65), (336, 84, 82, 20, .6), (248, 262, 84, 24, .8),
      (204, 340, 118, 42, .9), (156, 362, 84, 38, .9), (56, 344, 148, 50, .9), (6, 350, 104, 40, .9), (112, 372, 66, 34, .9),
      (96, 80, 146, 36, .28), (54, 106, 96, 24, .5), (142, 120, 74, 20, .6), (8, 124, 80, 26, .6)]) }
@@ -45,7 +45,7 @@ def build(view):
     for i, j in spots:
         key = (int(X[i, j] // 9), int(Y[i, j] // 9)); share = H[i, j] / max(own[i, j], 1)
         if key in taken or n > 240 or rng.random() > (.75 if share < .55 else .4 if share < .85 else .22): continue
-        if any(abs(X[i, j] - x) < 36 and abs(Y[i, j] - y) < 40 for x, y in (view['pavilion'], view['summit'])): continue
+        if any(abs(X[i, j] - x) < 36 and abs(Y[i, j] - y) < 40 for x, y in (view['pavilion'], view['summit'], view.get('goat', (-999, 0)))): continue
         taken.add(key); n += 1; lt, ls = leaf[rng.integers(0, 2)]
         for lvl, r in enumerate([2, 1, 2, 1, 1, 0] if rng.random() < .5 else [1, 1, 1, 0]):
             kk = K[i, j] + 1 + lvl
@@ -56,6 +56,7 @@ def build(view):
         if K[i, j] < occ.shape[2]: occ[i, j, K[i, j]] = True; side[i, j, K[i, j]] = lin('#7a5a44')
     terrain('rocks', occ, top, side, i0, j0, hazy('rocks', '#2f5f96' if NIGHT else '#d5ebfb', 120, 460, .8, .75, 46), S)
     put_pavilion(view['pavilion'], X, Y, H); put_flag(view['summit'], X, Y, H)
+    if 'goat' in view: put_goat(view['goat'], X, Y, H)
 
 def puffs(name, X, Y, i0, j0, v, items, base, keep):
     """Round puffs of cloud: (x, y, z, radius) for each one. Every puff is shaded as one soft ball, not cube by cube."""
@@ -111,6 +112,18 @@ def put_flag(at, X, Y, H, size=2.6):
     for x in range(1, 9):
         for z in range(13 - round((9 - x) * .62), 14): b.set(x, 0, z - (1 if 3 <= x <= 5 else 0), ('#ff9a2e', '#e9791a') if x % 9 != 8 else '#ffb95c')
     near = np.hypot(X - at[0], Y - at[1]) < 12; o = solid('flag', b, paint_material('flag', .8, 0, emit=.35 if NIGHT else .15), (.5, .5, 0), size, grain=.02); o.location = (at[0], at[1] - 6, float(H[near].max()) - 3); o.rotation_euler[2] = math.radians(24)
+
+def put_goat(at, X, Y, H, size=2.0):
+    """The wild goats of Seoraksan stand in places like this."""
+    b = Blocks(); coat, shade, dark, horn = ('#fbf6ec', '#d5cbbd'), ('#e4dacb', '#c2b7a7'), ('#6b5f5a', '#544a46'), ('#8d6a4a', '#6f5138')
+    b.fill((0, 9), (-2, 2), (6, 10), coat).fill((1, 8), (-2, 2), (5, 5), shade); b.fill((10, 10), (0, 0), (10, 11), coat)
+    for x in (1, 2, 7, 8):
+        for y in (-2, 2): b.fill((x, x), (y, y), (1, 5), coat if x in (1, 7) else shade); b.fill((x, x), (y, y), (0, 0), dark)
+    b.fill((-2, 1), (-1, 1), (9, 12), coat).fill((-4, 0), (-2, 2), (11, 14), coat).fill((-7, -5), (-1, 1), (11, 12), coat); b.fill((-7, -7), (-1, 1), (12, 12), dark); b.fill((-5, -4), (0, 0), (8, 10), shade); b.set(-4, 0, 7, shade)
+    for y in (-2, 2): b.fill((-3, -3), (y, y), (13, 13), dark); b.fill((0, 1), (y + (1 if y > 0 else -1), y + (1 if y > 0 else -1)), (12, 12), shade)
+    for y in (-1, 1):
+        for x, z in ((-1, 15), (-1, 16), (0, 16), (0, 17), (1, 17), (1, 18), (2, 18), (3, 18), (3, 17)): b.set(x, y, z, horn)
+    near = np.hypot(X - at[0], Y - at[1]) < 9; o = solid('goat', b, paint_material('goat', .85, 0, emit=.2 if NIGHT else .1), (3, .5, 0), size, grain=.03); o.location = (at[0], at[1] - 4, float(H[near].max()) - 2); o.rotation_euler[2] = math.radians(20)
 
 if __name__ == '__main__':
     t0 = time.time(); path, q, spp = sys.argv[1], float(sys.argv[2]), int(sys.argv[3]); what = sys.argv[4] if len(sys.argv) > 4 else 'wide'; reset()

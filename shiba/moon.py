@@ -20,9 +20,9 @@ if __name__ == '__main__':
     def shape(x, y, z, _):
         p = (x + .5, y + .5, z + .5)
         return '#e9c27c' if p[1] < 0 and rabbit(p[0], p[2]) else '#f4d798' if p[1] < 0 and any(math.hypot(p[0] - a, p[2] - b) < r for (a, b), r in craters) else '#ffeabb'
-    b = Blocks()                                       # flat with a rounded rim, so no steps cut through the picture
+    b = Blocks()                                       # one flat round slice
     for x in range(-n, n):
         for z in range(-n, n):
-            far = (x + .5) ** 2 + (z + .5) ** 2
-            if far < R * R: b.fill((x, x), (-2 if far < (R - 1.5) ** 2 else -1, 0), (z, z), shape(x, -1, z, None))
+            far = math.hypot(x + .5, z + .5)
+            if far < R: b.fill((x, x), (-1, 0), (z, z), '#ffe0a0' if far > R - 1.3 else shape(x, -1, z, None))
     o = solid('moon', b, paint_material('moon', .9, .2), size=SIZE, grain=.015); camera(*MOON, q, pitch=0); shoot(path, spp)
