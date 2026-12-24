@@ -3,7 +3,7 @@
 To add a project: add a line to CARDS, run make.sh, and add its paragraph to the README. A scene of its own is one more function
 like climb or trail, listed in SCENES. Everything moves with CSS, because a README can't run code.
 Usage: cards.py [folder] [day] [night] [wide] [phone]"""
-import sys, io, math, base64
+import sys, io, json, math, base64
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageEnhance
@@ -17,8 +17,8 @@ FONT = TTFont(HERE / 'ChakraPetch-SemiBold.ttf')
 CARDS = [dict(file='seorak', name='SEORAK', line='Agent performance', scene='climb'),
          dict(file='salidium', name='SALIDIUM', line='Agent understanding', scene='trail')]
 
-WIDE = dict(w=846, h=400, r=16, sign=(44, 92), size=20.5)          # a computer
-PHONE = dict(w=470, h=500, r=23, sign=(30, 96), size=22)           # a phone, where this is shrunk to about 324 pixels
+WIDE = dict(w=846, h=400, r=16, sign=(44, 92), size=20.5, moon=(322, 146, .78))   # a computer. moon: middle, and how big
+PHONE = dict(w=470, h=500, r=23, sign=(30, 96), size=22, moon=(206, 198, .72))     # a phone, where this is shrunk to about 324 pixels
 
 SLANT, PITCH = math.radians(24), math.radians(10)
 PLANE = f'{math.cos(SLANT):.4f} {-math.sin(SLANT) * math.sin(PITCH):.4f} 0 {math.cos(PITCH):.4f}'  # the name stands on this plane, and so do the words under it
@@ -132,11 +132,10 @@ def dog(O, path, moods):
 
 def flight(start, end, top): return lambda s: start + (end - start) * s + 4 * top * s * (1 - s)
 
-# ---- Seorak: how well did it do? Every run raises a bar. ------------------------------------------------------------------
+# ---- Seorak: how well did it do? Every run raises a bar, high up among the peaks it is named after. -------------------------
 
 RUNS = [(80, 1), (102, 1), (122, 1), (64, 0), (86, 1), (106, 1), (128, 1)]     # how high each bar goes, and whether the run went well
 PAD, UP = 12, .42                                                         # an empty spot is this high; a bar takes this long to rise
-BANK = (0, -14, 1200, 74)
 
 def stars(wide, low, seed=12):
     rng = np.random.default_rng(seed); out = ''
@@ -148,7 +147,7 @@ STAR = '.star{fill:#fff;opacity:.85;animation:star 6s ease-in-out infinite}@keyf
 def climb(O, v, card, night):
     W, H = v['w'], v['h']; phone = W < 600; feet = H - (52 if phone else 46); trip = Trip(352 if phone else 540, W); base = feet - 34
     im = load(O, 'peaks-tall' if phone else 'peaks'); high = im.height * W / im.width; mountain = image(im, 'peaks', 0, base - high, W, high, 82)
-    bank = image(wrap(load(O, 'bank'), 6), 'bank', -3, base - 62, 1206, 74, 76); grass = image(wrap(load(O, 'meadow'), 6), 'meadow', -3, feet - 108, 1206, 170, 66)
+    bank = image(wrap(load(O, 'bank'), 6), 'bank', -3, base - 62, 1206, 74, 76); grass = image(wrap(load(O, 'meadow'), 6), 'meadow', -3, feet - 138, 1206, 200, 66)
     # the bars. They come up out of the grass, so the part below it is cut off.
     a, b, c = [(x * math.cos(SLANT) - y * math.sin(SLANT), -(x * math.sin(SLANT) + y * math.cos(SLANT)) * math.sin(PITCH)) for x, y in ((-52.7, 37.2), (-52.7, -37.2), (52.7, -37.2))]
     ground = f'<clipPath id="soil"><path d="M-90-300V{n(a[1])}L{n(a[0])} {n(a[1])} {n(b[0])} {n(b[1])} {n(c[0])} {n(c[1])}H90V-300z"/></clipPath>'
@@ -157,7 +156,7 @@ def climb(O, v, card, night):
     for i, (tall, good) in enumerate(RUNS):
         css += keys(f'b{i}', LOOP, [(0, f'opacity:0;{shift(0, -PAD)}'), (hit, f'opacity:0;{shift(0, -PAD)}'), (hit + .001, f'opacity:1;{shift(0, -PAD)}')] + [(t, f'opacity:1;{shift(0, -level(i, t - trip.early))}') for t in ts] + [(LOOP, f'opacity:1;{shift(0, -tall)}')])
         now = trip.local(i) - trip.early; up = now >= .03
-        bars += trip.spot(i, f'<g transform="translate(0 {feet})"><ellipse cx="-22" cy="3" rx="82" ry="15" fill="#0d3b2c" fill-opacity=".22"/><g clip-path="url(#soil)"><use class="pad" style="animation-delay:{trip.delay(i):.3f}s" href="#pad" y="{-PAD}"{OFF if up else ""}/>'
+        bars += trip.spot(i, f'<g transform="translate(0 {feet})"><ellipse cx="-14" cy="3" rx="72" ry="15" fill="#0d3b2c" fill-opacity=".22"/><g clip-path="url(#soil)"><use class="pad" style="animation-delay:{trip.delay(i):.3f}s" href="#pad" y="{-PAD}"{OFF if up else ""}/>'
                              f'<g class="b{i}" style="animation-delay:{trip.delay(i):.3f}s" transform="translate(0 {n(-level(i, now) if up else -PAD)})"{"" if up else OFF}><use href="#{"good" if good else "bad"}"/></g></g><use href="#tuft" transform="translate(-44 13)"/><use href="#tuft" transform="translate(40 12) scale(-.8 .8)"/></g>')
     css += keys('pad', LOOP, [(0, 'opacity:1'), (hit, 'opacity:1'), (hit + .001, 'opacity:0'), (LOOP, 'opacity:0')])
     def path(t):
@@ -166,16 +165,17 @@ def climb(O, v, card, night):
     moods = []
     for i, (tall, good) in enumerate(RUNS): t = i * HOP; moods += [(t, 'open'), (t + .08, 'shut'), (t + .2, ('wow' if tall > 120 else 'happy') if good else 'open')] + ([] if good else [(t + .26, 'oops')]) + [(t + .78, 'air')]
     pup, more = dog(O, path, moods)
-    top = max(0, 1 - 330 / base); sky = [(0, '#0a1740'), (.45, '#1d4384'), (.8, '#5b8fc4')] if night else [(0, '#2f8be6'), (.5, '#8ccbf7'), (.8, '#fdf0d9')]
+    if night: mx, my, k = v['moon']; mountain = f'<circle cx="{mx}" cy="{my}" r="{n(210 * k)}" fill="url(#halo)"/>' + image(load(O, 'moon'), 'moon', mx - 92 * k, my - 92 * k, 184 * k, 184 * k, 82) + mountain
+    sky = [(0, '#0a1740'), (.45, '#1d4384'), (.8, '#5b8fc4')] if night else [(0, '#2f8be6'), (.5, '#8ccbf7'), (.8, '#fdf0d9')]
     style = (trip.passing() + css + more + (STAR if night else '') + f'.bank{{animation:bank 110s linear infinite}}@keyframes bank{{to{{transform:translateX(-1200px)}}}}'
              + f'.grass{{animation:grass {1200 / PACE:.3f}s linear infinite}}@keyframes grass{{to{{transform:translateX(-1200px)}}}}')
-    defs = (down('sky', *sky) + ground + f'<g id="bank">{bank}</g><g id="grass">{grass}</g>'
+    defs = (down('sky', *sky) + (f'<radialGradient id="halo">{stops((0, "#ffe9b5", .7), (.42, "#ffe2a6", .42), (.56, "#a9c4ff", .2), (1, "#7ea6ff", 0))}</radialGradient>' if night else '') + ground + f'<g id="bank">{bank}</g><g id="grass">{grass}</g>'
             + ''.join(f'<g id="{i}">{still(load(O, f), i, box, 82)}</g>' for i, f, box in (('good', 'bar-good', BAR), ('bad', 'bar-bad', BAR), ('pad', 'bar-pad', BAR), ('tuft', 'tuft', TUFT))))
     body = (f'<path fill="url(#sky)" d="M0 0H{W}V{base}H0z"/>' + (stars(W, base - 150) if night else '') + mountain + '<g class="bank"><use href="#bank"/><use href="#bank" x="1200"/></g>'
             + f'<g class="grass"><use href="#grass"/><use href="#grass" x="1200"/></g>{bars}<g transform="translate({trip.x} {feet})">{pup}</g>' + sign(O, v, card, '#0a1d44' if night else '#174a86'))
     return page(v, style, defs, body)
 
-# ---- Salidium: what did it do, and why? Every step it takes stays there as a box. ------------------------------------------
+# ---- Salidium: what did it do, and why? Every step it takes stays there as a box, deep inside the mountain. ----------------
 
 STEPS = [('prompt', 78), ('look', 86), ('code', 80), ('bone', 92), ('code', 82), ('prompt', 78), ('look', 87)]     # the picture on each box, and how high its top is above the water
 def trail(O, v, card, night):
@@ -199,10 +199,14 @@ def trail(O, v, card, night):
     for i, (icon, _) in enumerate(STEPS): t = i * HOP; moods += [(t, 'open'), (t + .08, 'shut'), (t + .2, 'wow' if icon == 'bone' else 'open'), (t + .78, 'air')]
     pup, more = dog(O, path, moods)
     im = load(O, 'cave-tall' if phone else 'cave'); high = im.height * W / im.width; far, deep = ('#1b5c8f', '#071a3c') if night else ('#8fdce0', '#1f7fa0')
-    style = trip.passing() + css + more
-    defs = (down('deep', (0, far, .25), (.35, deep, .5), (1, deep, .86)) + f'<g id="cave">{image(im, "cave", 0, line - high, W, high, 82)}</g>'
+    mid = line + .4 * (water - line); isle = image(load(O, 'isles'), 'isles', 0, -82, 1200, 96, 80); tips = json.loads((O / f'{"cave-tall" if phone else "cave"}.json').read_text())
+    style = (trip.passing() + css + more + f'.isles{{animation:isles {1200 / PACE / .5:.2f}s linear infinite}}@keyframes isles{{to{{transform:translateX(-1200px)}}}}'
+             + '.glint{fill:#fff;animation:glint 5.2s ease-in-out infinite}@keyframes glint{0%,14%,100%{transform:scale(0)}7%{transform:none}}')
+    glints = ''.join(f'<g transform="translate({n(x)} {n(line - y)})"><path class="glint" style="animation-delay:-{(i * 2.1) % 5.2:.1f}s" d="M-1-10h2v7h2v2h7v2h-7v2h-2v7h-2v-7h-2v-2h-7v-2h7v-2h2z" transform="scale({[0, 1, 0, .7][i % 4]})"/></g>' for i, (x, y, _) in enumerate(tips))
+    defs = (down('deep', (0, far, .25), (.35, deep, .5), (1, deep, .86)) + f'<g id="cave">{image(im, "cave", 0, line - high, W, high, 82)}</g><g id="isle">{isle}</g>'
             + ''.join(f'<g id="{i}{t}">{still(load(O, f"step-{i}{t}"), i + t, BOX, 82)}</g>' for i in sorted({s[0] for s in STEPS}) for t in ('', '-m')) + f'<g id="dot">{still(load(O, "dot"), "dot", DOT, 84)}</g>')
-    body = (f'<use href="#cave"/><use href="#cave" transform="translate(0 {2 * line}) scale(1 -1)"/><path fill="url(#deep)" d="M0 {line}H{W}V{H}H0z"/>{spots}'
+    body = (f'<use href="#cave"/><use href="#cave" transform="translate(0 {2 * line}) scale(1 -1)"/><path fill="url(#deep)" d="M0 {line}H{W}V{H}H0z"/>{glints}'
+            f'<g transform="translate(0 {n(mid)})"><g class="isles"><g transform="scale(1 -1)" opacity=".5"><use href="#isle"/><use href="#isle" x="1200"/></g><use href="#isle"/><use href="#isle" x="1200"/></g></g>{spots}'
             f'<g transform="translate({trip.x} {water})">{pup}</g>' + sign(O, v, card, '#0a1d44' if night else '#0f3f5c'))
     return page(v, style, defs, body)
 

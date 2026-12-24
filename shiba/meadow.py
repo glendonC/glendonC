@@ -1,8 +1,9 @@
-"""The meadow in front of the lake: a strip that repeats every LONG units. The dog's track is at y = 0 and z = 0."""
-from land import *
+"""The meadow at the top: a strip that repeats every LONG units. Boulders, stone stacks and red pines stand along its far edge.
+The dog's track is at y = 0 and z = 0. Usage: meadow.py out.png scale samples [left width]"""
+from ground import *
 BASE = 8                                   # layers of ground below the track
 NEAR, FAR = -330, 250
-STRIP = (0, -62, LONG, 170)                # left, bottom, width, height
+STRIP = (0, -62, LONG, 200)                # left, bottom, width, height
 
 def meadow():
     a = np.arange(-70, int(A) + 70); b0, b1 = int(NEAR / 2.5), int(FAR / 2.5)
@@ -18,7 +19,7 @@ def meadow():
     H = off * np.where(Y > 0, 0.45, 1) * (9 * (n1 - 0.35) + 5 * (n2 - 0.5)) + np.clip((Y - 70) / 120, 0, 1) * 7
     H *= np.clip((edge - Y) / 26, 0.0, 1)
     K = np.where(inside, np.maximum(2, BASE + np.round(H / V)), 0).astype(int)
-    tall = K.max() + 26; k = np.arange(tall)[None, None, :]
+    tall = K.max() + 34; k = np.arange(tall)[None, None, :]
     occ = k < K[..., None]
     g1, g2, g3, deep = pick('#8ed168', '#6fc062', '#b3e07c', '#4f9f58')
     mix = np.clip(n2 * 1.3 - 0.15, 0, 1)[..., None]
@@ -38,6 +39,38 @@ def meadow():
             for dj in range(-5, 6):
                 for lvl in range(0, 6):
                     if di * di + dj * dj + (lvl * 1.35) ** 2 <= r * r: put(i + di, j + dj, K[i, j] + lvl, c * rng.uniform(0.95, 1.05))
+    # the far edge: boulders of the same granite as the peaks, stacks of stones that hikers leave, and pines with red trunks
+    at = lambda x, y: (int((x / 2.5 + y / 2.5 - 1) / 2) - i0, int((y / 2.5 - 1 - x / 2.5) / 2) - j0); rock = pick('#efe6d6', '#d9cdbb', '#b9bdc8', '#cfcabf')
+    def boulder(x, y, r):
+        for m in range(round(r * 2.2)):
+            t = 0 if m == 0 else rng.uniform(-1, 1); side = int(rng.integers(3, 6)); high = max(2, round((1 - .8 * abs(t)) * r * rng.uniform(.7, 1.15))); i, j = at(x + t * r * 4.2, y + rng.uniform(-10, 10)); c = rock[rng.integers(0, 4)] * rng.uniform(.93, 1.05); mossy = rng.random() < .4
+            for di in range(side):
+                for dj in range(side):
+                    for lvl in range(high): put(i + di, j + dj, K[i, j] + lvl, (g1 * .5 + g2 * .5) if mossy and lvl == high - 1 else c, c * .96)
+    def stack(x, y, count):
+        i, j = at(x, y); z = K[i, j]
+        for m in range(count):
+            r = 3.6 * (1 - m / (count + .6)) + .5; high = 2 if m < 2 else 1 + int(rng.random() < .4); c = rock[(m * 3 + count) % 4] * rng.uniform(.9, 1.06); oi, oj = rng.uniform(-.5, .5, 2)
+            for di in range(-5, 6):
+                for dj in range(-5, 6):
+                    if math.hypot(di - oi, (dj - oj) * 1.1) <= r:
+                        for lvl in range(high): put(i + di, j + dj, z + lvl, c, c * .95)
+            z += high
+    def pine(x, y, high, lean, pads):
+        i, j = at(x, y); bark = pick('#c06a42', '#9c5334'); leaf = pick('#5cb377', '#4aa269', '#2f7f55'); z0 = K[i, j]; bend = lambda t: lean * 4.2 * math.sin(math.pi * .9 * t)
+        for lvl in range(high):
+            s_ = round(bend(lvl / high))
+            for di, dj in ((0, 0), (1, 0), (0, 1), (1, 1)) if lvl < high * .55 else ((0, 0),): put(i + s_ + di, j - s_ + dj, z0 + lvl, bark[lvl % 3 == 0 and 1 or 0], bark[1 if lvl % 4 == 0 else 0])
+        for t, side, r in pads:
+            s_ = round(bend(t)) + side; z = z0 + round(t * high)
+            for di in range(-7, 8):
+                for dj in range(-7, 8):
+                    d = math.hypot(di + dj, (di - dj) * .66) / 1.42                             # wide pads, a little flat
+                    for lvl in range(-1, 2):
+                        if d <= r * (1 if lvl == 0 else .8 if lvl < 0 else .62) + .3 * ((di * 3 + dj * 5) % 3 - 1): put(i + s_ + di, j - s_ + dj, z + lvl, leaf[(di + 2 * dj) % 2] * rng.uniform(.94, 1.06), leaf[2])
+    for x, y, r in ((70, 176, 6), (232, 196, 4.4), (395, 168, 7.6), (430, 186, 4), (640, 188, 5), (822, 172, 7), (1010, 190, 4.6), (1118, 170, 5.6)): boulder(x, y, r)
+    for x, y, count in ((150, 158, 6), (520, 172, 7), (548, 160, 4), (930, 164, 6)): stack(x, y, count)
+    for x, y, high, lean, pads in ((318, 178, 18, 1, ((1, 0, 5), (.72, -3, 4), (.5, 3, 3.4))), (742, 176, 21, -1, ((1, 0, 5.4), (.76, 3, 4.4), (.55, -3, 3.6))), (1064, 184, 15, 1, ((1, 0, 4.6), (.66, 3, 3.8)))): pine(x, y, high, lean, pads)
     # tufts of grass, and flowers in patches
     spots = np.concatenate([free(44, 210), free(-320, -40)]); rng.shuffle(spots)
     for i, j in spots[:300]:

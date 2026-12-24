@@ -44,8 +44,8 @@ if __name__ == '__main__':
     if want('pad'): reset(); day(); put(box(W, D, 2, '#f4f8fc', '#c2d3e2', '#ffffff'), W, D, 2); shot('bar-pad', BAR)
     for name, colors in STEPS.items():
         if want(name): reset(); day(); put(box(W, D, HIGH, *colors, name), W, D, HIGH, emit=glow); shot('step-' + name, BOX, (('', PITCH), ('-m', -PITCH)))
-    for name, c in (('dot', '#a8f4ff' if NIGHT else '#2f86de'),):
-        if want('dot'): reset(); day(); put(Blocks().fill((0, 0), (0, 0), (0, 0), c), 1, 1, 0.5, emit=0.6 if NIGHT else 0.25); shot(name, DOT)
+    for name, c in (('dot', '#ffd873' if NIGHT else '#ffe08a'),):
+        if want('dot'): reset(); day(); put(Blocks().fill((0, 0), (0, 0), (0, 0), c), 1, 1, 0.5, emit=0.6 if NIGHT else 0.35); shot(name, DOT)
     if want('tuft'):
         reset(); world(SKY, 0.95); sun(SUN, *(('#cfe0ff', 1.35, 3) if NIGHT else ('#ffeecb', 2.9, 5))); rng = np.random.default_rng(3); b = Blocks()
         for _ in range(26):

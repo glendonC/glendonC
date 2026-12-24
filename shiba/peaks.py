@@ -8,8 +8,12 @@ VIEWS = {
   'wide': dict(size=(846, 330), pavilion=(176, 70), rocks=[
      (742, 170, 262, 64, .8), (648, 215, 208, 50, .85), (806, 130, 176, 40, .75), (700, 110, 142, 30, .7), (598, 160, 118, 27, .75), (842, 190, 216, 42, .8), (772, 84, 104, 26, .65), (670, 70, 72, 20, .6),
      (468, 330, 96, 38, .9), (418, 300, 66, 24, .8), (520, 340, 120, 40, .9), (560, 260, 88, 24, .75),
-     (36, 330, 112, 52, .9), (110, 360, 82, 44, .95), (240, 350, 74, 40, .9), (310, 370, 104, 46, .9), (366, 330, 58, 26, .8),
-     (176, 70, 112, 34, .28), (134, 96, 74, 22, .5), (222, 110, 58, 18, .6), (24, 120, 60, 26, .6)]) }
+     (36, 330, 112, 52, .9), (110, 360, 82, 44, .95), (240, 350, 74, 40, .9), (310, 370, 70, 46, .9), (366, 330, 58, 26, .8),
+     (176, 70, 112, 34, .28), (134, 96, 74, 22, .5), (222, 110, 58, 18, .6), (24, 120, 60, 26, .6)]),
+  'tall': dict(size=(470, 400), pavilion=(96, 80), rocks=[
+     (404, 190, 326, 74, .8), (318, 236, 226, 48, .85), (462, 150, 236, 44, .75), (360, 124, 162, 32, .7), (284, 200, 128, 28, .75), (436, 100, 128, 28, .65), (336, 84, 82, 20, .6), (248, 262, 84, 24, .8),
+     (204, 340, 118, 42, .9), (156, 362, 84, 38, .9), (56, 344, 148, 50, .9), (6, 350, 104, 40, .9), (112, 372, 66, 34, .9),
+     (96, 80, 146, 36, .28), (54, 106, 96, 24, .5), (142, 120, 74, 20, .6), (8, 124, 80, 26, .6)]) }
 
 def spires(X, Y, rocks):
     """How high the rock is at every spot. Each rock is a bundle of columns, split by cracks."""
@@ -35,15 +39,15 @@ def build(view):
     band = np.clip(np.sin(z / 9.5 + 5 * n1[..., 0][..., None]) - .55, 0, 1)[..., None]; side = np.broadcast_to(face, shape).astype(np.float32) * (1 - .22 * band)
     gx, gy = np.gradient(H); flat = np.clip(1.5 - np.hypot(gx, gy) / S, 0, 1)[..., None]; low = np.clip(1.15 - z / np.maximum(own, 1)[..., None], 0, 1)
     green = (flat * np.clip(low * 1.7, 0, 1) * (n1[..., 0][..., None] > .3))[..., None]; top = np.broadcast_to((pale * .6 + warm * .4)[None, None, None, :], shape).astype(np.float32); top = top * (1 - green) + (moss * n2[:, :, None] + moss2 * (1 - n2[:, :, None])) * green
-    # pines and a few red maples on the ledges
-    rng = np.random.default_rng(5); leaf = [pick('#2f8062', '#23664f'), pick('#3f9468', '#2f7a58')]; fire = [pick('#e2532f', '#c23f22'), pick('#f59a34', '#d97c20')]
+    # pines on the ledges
+    rng = np.random.default_rng(5); leaf = [pick('#2f8062', '#23664f'), pick('#3f9468', '#2f7a58')]
     good = (H > 14) & (np.hypot(gx, gy) < 1.7 * S) & (X > 0) & (X < wide); spots = np.argwhere(good); rng.shuffle(spots); taken = set(); n = 0
     for i, j in spots:
         key = (int(X[i, j] // 9), int(Y[i, j] // 9)); share = H[i, j] / max(own[i, j], 1)
         if key in taken or n > 240 or rng.random() > (.75 if share < .55 else .4 if share < .85 else .22): continue
         if abs(X[i, j] - view['pavilion'][0]) < 24 and abs(Y[i, j] - view['pavilion'][1]) < 26: continue
-        taken.add(key); n += 1; maple = share < .6 and rng.random() < .24; lt, ls = (fire if maple else leaf)[rng.integers(0, 2)]
-        for lvl, r in enumerate([1, 2, 2, 1] if maple else [2, 1, 2, 1, 1, 0] if rng.random() < .5 else [1, 1, 1, 0]):
+        taken.add(key); n += 1; lt, ls = leaf[rng.integers(0, 2)]
+        for lvl, r in enumerate([2, 1, 2, 1, 1, 0] if rng.random() < .5 else [1, 1, 1, 0]):
             kk = K[i, j] + 1 + lvl
             if kk >= occ.shape[2]: break
             for a in range(-r, r + 1):
@@ -85,7 +89,6 @@ def put_pavilion(at, X, Y, H, size=2.3):
             if x or y: b.fill((x, x), (y, y), (2, 8), red)
     b.fill((-6, 6), (-6, 6), (9, 9), teal)
     for x in range(-6, 7, 2): b.set(x, -6, 9, '#f2b23c'); b.set(-6, x, 9, '#f2b23c')
-    if NIGHT: b.fill((-3, 3), (-3, 3), (3, 7), '#ffcf6b')
     for z, r in enumerate((10, 9, 7, 5, 4, 3, 2, 1)):
         for x in range(-r, r + 1):
             for y in range(-r, r + 1):
@@ -93,6 +96,9 @@ def put_pavilion(at, X, Y, H, size=2.3):
                 b.set(x, y, 10 + z + up, ridge if abs(abs(x) - abs(y)) == 0 and z > 0 else tile)
     b.fill((0, 0), (0, 0), (18, 20), '#f2b23c'); near = np.hypot(X - at[0], Y - at[1]) < 14
     o = solid('pavilion', b, hazy('pavilion', '#2f5f96' if NIGHT else '#d5ebfb', 120, 460, .8), (.5, .5, 0), size, grain=.03); o.location = (at[0], at[1], float(np.median(H[near])) - 2); o.rotation_euler[2] = math.radians(28)
+    if NIGHT:                                         # somebody left the light on
+        w = solid('window', Blocks().fill((-3, 3), (-3, 3), (3, 8), '#ffc65c'), paint_material('window', .9, 0, emit=2.2), (.5, .5, 0), size); w.location, w.rotation_euler = o.location, o.rotation_euler
+        for a, b_ in ((0, -1), (-1, 0), (1, 0)): d = bpy.data.lights.new('lamp', 'POINT'); d.energy = 5e4; d.color = lin('#ffb24a'); d.shadow_soft_size = 3; p = bpy.data.objects.new('lamp', d); p.location = o.location + Vector((a * 13, b_ * 13, 11)); bpy.context.scene.collection.objects.link(p)
 
 if __name__ == '__main__':
     t0 = time.time(); path, q, spp = sys.argv[1], float(sys.argv[2]), int(sys.argv[3]); what = sys.argv[4] if len(sys.argv) > 4 else 'wide'; reset()
