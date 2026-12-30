@@ -1,0 +1,37 @@
+name: Year
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+  push:
+    paths: ['year/**', '.github/workflows/year.yml']
+
+permissions:
+  contents: write
+
+concurrency: year
+
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Draw today's year
+        run: python3 year/draw.py out
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      # The pictures live alone on their own branch, one commit that is replaced each day,
+      # so they never pile up in the history. If drawing fails, yesterday's stay up.
+      - name: Put it on the pictures branch
+        working-directory: out
+        run: |
+          git init -q -b pictures
+          git add .
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Redraw'
+          git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" pictures
+        env:
+          TOKEN: ${{ github.token }}
